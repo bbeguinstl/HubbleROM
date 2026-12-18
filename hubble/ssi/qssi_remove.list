@@ -1,0 +1,4 @@
+# HubbleROM: Qualcomm-only system entries removed when the source is QSSI.
+# Same format as essi_import.list. Keep it conservative: a missing Qualcomm
+# service usually just fails to start, a missing framework piece breaks boot.
+# Candidates: out/hubble/ssi-diff/qssi_only.txt

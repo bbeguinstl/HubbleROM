@@ -1,0 +1,4 @@
+id=hubble_qssi_to_essi
+name=HubbleROM QSSI to ESSI system bridge
+author=HubbleROM contributors
+description=Imports the Exynos-only system parts from the ESSI donor when the source firmware is a Qualcomm (QSSI) build.

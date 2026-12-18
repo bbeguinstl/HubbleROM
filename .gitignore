@@ -1,0 +1,11 @@
+# Build tree and outputs (see hubble.sh)
+/work/
+/out/
+# Local configuration (copy hubble.local.env.example)
+/hubble.local.env
+# Kernel images are shared through releases, not git
+/hubble/kernel/prebuilt/*/*.img
+# Signing keys
+*.pem
+*.pk8
+*.x509.pem
