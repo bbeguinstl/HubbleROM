@@ -1,0 +1,4 @@
+id=hubble_kernel
+name=HubbleROM kernel slot
+author=HubbleROM contributors
+description=Selects the kernel shipped in the zip: base (built by the base extremekrnl module), prebuilt images, or a custom kernel tree.

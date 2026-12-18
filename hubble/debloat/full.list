@@ -1,0 +1,31 @@
+# HubbleROM "full" debloat (HUBBLE_DEBLOAT=full), on top of the base list.
+# Format: <partition> <path inside the partition image>. Missing entries are
+# skipped. Only remove apps that nothing else depends on; when in doubt, leave
+# it out and note it in docs/DEBLOAT.md.
+
+# AR / stickers / drawing
+system system/app/ARZone
+system system/app/ARDrawing
+system system/priv-app/LiveDrawing
+system system/app/AREmoji
+system system/priv-app/StickerCenter
+
+# Third-party stubs and promotions
+system system/app/Netflix_stub
+system system/app/Netflix_activationCommon
+system system/priv-app/Netflix_activationCommon
+system system/app/SpotifyStub
+system system/app/MSOfficeStub
+system system/priv-app/LinkedIn_SamsungStub
+system system/app/LinkedIn_SamsungStub
+system system/app/Upday
+system system/priv-app/GameOptimizingService_Promo
+
+# Rarely used Samsung services
+system system/app/MAPSAgent
+system system/priv-app/Fast
+system system/app/Fast
+system system/app/KidsHome
+system system/priv-app/KidsHome
+system system/app/BBCAgent
+system system/app/SecFactoryPhoneTest

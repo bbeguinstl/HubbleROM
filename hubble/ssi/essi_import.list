@@ -1,0 +1,10 @@
+# HubbleROM: Exynos-only system entries imported from the ESSI donor
+# (Galaxy S26+ SM-S947B) when the source is the S26 Ultra (QSSI).
+#
+# Format: <partition> <path relative to the partition image root>
+#   system system/lib64/libexample.so
+#   system system/etc/vintf/manifest/example.xml
+#
+# Empty list = AUTO mode (imports every lib/bin/vintf/init/permission file that
+# only exists in the donor). Fill this list from out/hubble/ssi-diff/ once a
+# first build has been extracted; see docs/PORTING_NOTES.md.

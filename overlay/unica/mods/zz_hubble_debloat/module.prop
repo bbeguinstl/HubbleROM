@@ -1,0 +1,4 @@
+id=hubble_debloat
+name=HubbleROM extra debloat
+author=HubbleROM contributors
+description=Extra debloat on top of the base list, selected with HUBBLE_DEBLOAT (light|full).
