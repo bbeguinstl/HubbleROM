@@ -9,7 +9,7 @@ If your work is used here and is missing or wrongly credited, open an issue.
 | Project | Author(s) | What HubbleROM uses |
 |---|---|---|
 | [UN1CA](https://github.com/salvogiangri/UN1CA) | Salvo Giangreco (salvo_giangri) and the UN1CA maintainers | The whole build system (scripts, mods, patches), through the base below |
-| [ShitStockModOrSomething](https://github.com/At30c/ShitStockModOrSomething) (`seventeen`) | At30c | `base/` submodule: One UI 9 / Android 17 on Exynos 990 (y2s, y2slte, x1s, z3s, c1s, c2s, r8s), Composer3/graphics bridges, Android 17 kernel integration, FotaAgent updater |
+| [ShitStockModOrSomething](https://github.com/At30c/ShitStockModOrSomething) (`seventeen`) | At30c | `base/` submodule, through the fork [bbeguinstl/HubbleROM-Base](https://github.com/bbeguinstl/HubbleROM-Base): One UI 9 / Android 17 on Exynos 990 (y2s, y2slte, x1s, z3s, c1s, c2s, r8s), Composer3/graphics bridges, Android 17 kernel integration, FotaAgent updater |
 | [SSM_990v2BYEXTREME](https://github.com/At30c/SSM_990v2BYEXTREME) | At30c, based on ExtremeKRNL | Exynos 990 kernel built by the base `extremekrnl` module |
 | [ExtremeROM](https://github.com/ExtremeXT/ExtremeROM) / ExtremeKRNL | ExtremeXT | Exynos 990 platform support and kernel the base builds on |
 | [ArtisanROM](https://github.com/ArtisanROM/ArtisanROM) | Giulia (@Android-Artisan) and contributors | Studied as reference for the Exynos 990 platform (One UI 8.5) |
