@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # HubbleROM extra debloat.
 #   light  only the base UN1CA/base-tree debloat (unica/debloat.sh); default
 #   full   also removes hubble/debloat/full.list

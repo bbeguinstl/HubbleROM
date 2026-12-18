@@ -1,0 +1,77 @@
+# HubbleROM — instructions for contributors and AI assistants
+
+Read this file completely before changing anything. It applies to people and to AI
+assistants (Claude, Gemini/Antigravity, Copilot, ...). `GEMINI.md` and `CLAUDE.md` point here.
+
+## What the project is
+
+One UI 9.5 beta (Galaxy S26 Ultra, SM-S948B) ported to the Galaxy S20 series (Exynos 990).
+First target: S20+ LTE `y2slte` (SM-G985F). Output: a zip flashable in TWRP and OrangeFox.
+Owner: bbeguinstl. See [README.md](README.md) for the layout and
+[docs/PORTING_NOTES.md](docs/PORTING_NOTES.md) for the technical state.
+
+## Current state (keep this section up to date)
+
+- Build system written and unit-tested with fake inputs (prepare, import-fw, QSSI bridge,
+  installer transform). **No real build or boot yet.**
+- Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
+- Last updated: 2026-12-18.
+
+## Rules
+
+1. **Never edit `base/`.** Change behavior through `overlay/` (same layout as the base),
+   HubbleROM modules (`overlay/.../patches/*hubble*`, `overlay/unica/mods/zz_hubble_*`) or,
+   as a last resort, a small patch in `patches/base/`. See
+   [docs/UPDATING_BASE.md](docs/UPDATING_BASE.md).
+2. **Credit everything.** Code, blobs, ideas or docs from another project get an entry in
+   [CREDITS.md](CREDITS.md) in the same change, and keep their license headers.
+3. **Document in the same change.** Behavior changes update the README/docs, this file's
+   "Current state" and [CHANGELOG.md](CHANGELOG.md).
+4. **Language:** code, comments, commit messages and `docs/` in English; README and chat
+   with the owner in Brazilian Portuguese.
+5. **Be honest about testing.** Say "built", "booted" or "untested" explicitly in PRs and
+   commit messages. Never claim a feature works on the device without a log or a tester.
+6. **Hardware budget.** The owner builds on a Ryzen 7 5700U with 12 GB RAM under WSL2.
+   Do not add steps that need more RAM, a discrete GPU or hundreds of extra GB.
+7. **No secrets.** Signing keys, tokens and private firmware links never go in the repo.
+8. **Shell style:** bash, `set -euo pipefail` in standalone scripts, module scripts follow
+   UN1CA style (sourced, use `LOG`/`LOGW`/`ABORT`, `ADD_TO_WORK_DIR`, `DELETE_FROM_WORK_DIR`).
+   Run `shellcheck -x` on every script you touch.
+9. Work on a branch and open a pull request; the owner merges.
+
+## Map
+
+| Path | Purpose |
+|---|---|
+| `hubble.sh` | entry point (`./hubble.sh help`) |
+| `hubble/sources/` | source firmware profiles (`s26u`, `base`), chosen with `HUBBLE_SOURCE` |
+| `hubble/ssi/` | QSSI→ESSI import/remove lists |
+| `hubble/kernel/` | prebuilt kernel slot |
+| `hubble/installer/` | recovery-side install options and the updater-script transform |
+| `hubble/debloat/` | extra debloat list |
+| `overlay/` | files placed over the base tree in `work/` |
+| `patches/base/` | patches applied to base files in `work/` |
+| `docs/` | building, porting notes, kernel, roadmap, base updates |
+
+## Review checklist (for Gemini/Antigravity or any reviewer)
+
+When asked to review a PR or a file, check and report, citing file:line:
+
+1. Does `./hubble.sh prepare` still work from a clean clone (no edits in `base/`)?
+2. Bash errors: unquoted variables, `set -e` pitfalls in sourced module code, missing
+   `|| ABORT`, paths that break with spaces.
+3. Does a module assume a file exists in the source firmware that only exists in the S26+
+   donor (or the other way around)? QSSI vs ESSI is the main source of bugs here.
+4. Installer: is every new edify line valid for TWRP and OrangeFox? Kernel lines must stay
+   wrapped by the `kernel != "keep"` condition.
+5. Credits, docs and CHANGELOG updated?
+6. Anything that needs more than the owner's hardware budget?
+
+Report findings as a list ordered by severity; do not rewrite unrelated code.
+
+## Study tasks open for helpers
+
+- Compare One UI 9 (S947B) and One UI 9.5 (S948B) framework jars for API changes that touch
+  base smali patches (`base/unica/patches`, `base/platform/exynos990/patches`).
+- Read the base `graphics_aidl` docs and list what One UI 9.5 SurfaceFlinger may need on top.
+- Find the One UI 9.5 names of the apps in `hubble/debloat/full.list`.
