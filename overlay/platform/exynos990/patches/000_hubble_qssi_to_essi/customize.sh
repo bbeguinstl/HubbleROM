@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # HubbleROM: QSSI (S26 Ultra) -> ESSI (Exynos 990) system bridge.
 #
 # Runs first among the platform patches, so every base module sees a system

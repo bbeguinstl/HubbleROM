@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # Copyright (c) 2026 HubbleROM contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 

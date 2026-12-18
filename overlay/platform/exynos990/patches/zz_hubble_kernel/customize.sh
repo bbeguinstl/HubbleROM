@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # HubbleROM kernel slot. HUBBLE_KERNEL selects the kernel in the zip:
 #
 #   base      the base tree's extremekrnl module builds it (default; this
