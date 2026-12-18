@@ -6,4 +6,7 @@
 - Source profiles `s26u` (Galaxy S26 Ultra One UI 9.5 beta) and `base`.
 - `hubble.sh`: setup, prepare, import-fw, build, ssi-diff, inspect-source, status, clean.
 - QSSI-to-ESSI bridge, kernel slot, extra debloat, volume-key kernel option, zip branding.
+- Review fixes: imported firmwares are never re-downloaded (`.hubble_imported` + base patch
+  0002), CSC build id parsing for `CSC_OMC_*` names, `ssi-diff`/`inspect-source` no longer
+  abort under `set -eu`, the volume-key prompt uses one `getevent` for the whole wait.
 - Not built or booted yet.

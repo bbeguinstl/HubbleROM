@@ -1,0 +1,17 @@
+--- a/scripts/download_fw.sh	2026-12-18 18:35:19.374609080 +0000
++++ b/scripts/download_fw.sh	2026-12-18 18:35:19.392472802 +0000
+@@ -135,6 +135,14 @@
+         CONFIGURED_FIRMWARE="$TARGET_FIRMWARE_VERSION"
+     fi
+ 
++    # HubbleROM: firmwares imported by hand (./hubble.sh import-fw, e.g. betas
++    # that are not on Samsung's servers) are never re-downloaded, not even with
++    # --force: samloader cannot fetch them and the import would be lost.
++    if [ -f "$ODIN_DIR/${MODEL}_${CSC}/.hubble_imported" ]; then
++        LOG "- $MODEL/$CSC was imported by hand ($(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" 2> /dev/null)), skipping download"
++        continue
++    fi
++
+     LATEST_FIRMWARE="$(GET_LATEST_FIRMWARE "$MODEL" "$CSC")"
+     if [ ! "$LATEST_FIRMWARE" ] && [ -z "$REQUESTED_FIRMWARE" ] && [ -z "$CONFIGURED_FIRMWARE" ]; then
+         LOGE "Latest available firmware could not be fetched"

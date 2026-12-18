@@ -34,7 +34,7 @@ fi
 # (out/odin/<model>_<csc>/.downloaded already exists after import-fw).
 SOURCE_FIRMWARE="$HUBBLE_SOURCE_MODEL/$HUBBLE_SOURCE_CSC/350330051234562"
 SOURCE_FIRMWARE_VERSION="$HUBBLE_SOURCE_VERSION"
-SOURCE_EXTRA_FIRMWARES=("$HUBBLE_ESSI_DONOR" "${SOURCE_EXTRA_FIRMWARES[@]}")
+SOURCE_EXTRA_FIRMWARES=("$HUBBLE_ESSI_DONOR" ${SOURCE_EXTRA_FIRMWARES[@]+"${SOURCE_EXTRA_FIRMWARES[@]}"})
 
 # 3. Values that differ between the S26 Ultra and the S26+.
 #    VERIFY each one with `./hubble.sh inspect-source` after the first
