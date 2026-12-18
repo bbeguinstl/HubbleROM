@@ -13,7 +13,7 @@ A HubbleROM é uma camada (overlay) sobre um build system UN1CA que já roda And
 Exynos 990:
 
 ```
-base/      submódulo: At30c/ShitStockModOrSomething (branch seventeen)
+base/      submódulo: bbeguinstl/HubbleROM-Base (fork de At30c/ShitStockModOrSomething, branch seventeen)
            UN1CA + One UI 9 (Android 17) no S20/S20+/S20 Ultra/Note20, kernel com backports
 overlay/   arquivos da HubbleROM com o mesmo layout da base (substituem/adicionam)
 hubble/    perfis de firmware, kernel, debloat, instalador (copiado para work/hubble)

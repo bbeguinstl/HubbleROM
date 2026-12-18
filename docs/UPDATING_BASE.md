@@ -1,12 +1,17 @@
 # Updating base/
 
 `base/` is a git submodule pinned to one commit of
-[At30c/ShitStockModOrSomething](https://github.com/At30c/ShitStockModOrSomething), branch
-`seventeen`. Updating it is a deliberate, reviewed change.
+[bbeguinstl/HubbleROM-Base](https://github.com/bbeguinstl/HubbleROM-Base), branch
+`seventeen`, a fork of [At30c/ShitStockModOrSomething](https://github.com/At30c/ShitStockModOrSomething).
+Updating it is a deliberate, reviewed change.
+
+First bring the fork up to date with At30c's work (GitHub "Sync fork" button, or):
 
 ```bash
-git -C base fetch origin seventeen && git -C base log --oneline HEAD..FETCH_HEAD
+git -C base fetch https://github.com/At30c/ShitStockModOrSomething.git seventeen && git -C base log --oneline HEAD..FETCH_HEAD
 ```
+
+Push that to the fork's `seventeen` branch, then pin the new commit here:
 
 Read what changed, then:
 

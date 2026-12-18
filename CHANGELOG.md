@@ -9,4 +9,5 @@
 - Review fixes: imported firmwares are never re-downloaded (`.hubble_imported` + base patch
   0002), CSC build id parsing for `CSC_OMC_*` names, `ssi-diff`/`inspect-source` no longer
   abort under `set -eu`, the volume-key prompt uses one `getevent` for the whole wait.
+- base/ now points to the fork bbeguinstl/HubbleROM-Base (same commit 761303b).
 - Not built or booted yet.
