@@ -199,7 +199,7 @@ odin_version()
     [ -n "$f" ] || return 1
     # The build id is the first "_"-separated token shaped like S948BXXU2ZZLC;
     # this skips CSC prefixes such as OMC_/OXM_/OXE_ in any order.
-    basename "$f" | tr '_' '\n' | grep -m 1 -E '^[A-Z][0-9]{3}[A-Z0-9]{5,}$'
+    grep -m 1 -E '^[A-Z][0-9]{3}[A-Z0-9]{5,}$' <<< "$(basename "$f" | tr '_' '\n')"
 }
 
 verify_md5()
