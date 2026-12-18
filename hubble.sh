@@ -197,7 +197,9 @@ odin_version()
     local dir="$1" prefix="$2" f
     f="$(find "$dir" -maxdepth 1 -type f -name "${prefix}_*.tar.md5" | head -n 1)"
     [ -n "$f" ] || return 1
-    basename "$f" | sed -E "s/^${prefix}_(OXM_|OXE_|OJM_|OLM_)?([A-Z0-9]+)_.*/\2/"
+    # The build id is the first "_"-separated token shaped like S948BXXU2ZZLC;
+    # this skips CSC prefixes such as OMC_/OXM_/OXE_ in any order.
+    basename "$f" | tr '_' '\n' | grep -m 1 -E '^[A-Z][0-9]{3}[A-Z0-9]{5,}$'
 }
 
 verify_md5()
@@ -267,6 +269,8 @@ cmd_import_fw()
     rm -rf "$staging"
     local version="$ap_ver/$csc_ver/$cp_ver"
     echo -n "$version" > "$dest/.downloaded"
+    # patches/base/0002: download_fw never touches a firmware with this marker.
+    touch "$dest/.hubble_imported"
     rm -rf "$OUT_ROOT/fw/${model}_${csc}"
 
     mkdir -p "$HUBBLE_OUT"
@@ -307,6 +311,8 @@ load_source_profile()
     check_base
     # Prefer the assembled tree; fall back to the repository copy.
     (
+        # The profiles are written for the UN1CA scripts, not for set -eu.
+        set +eu
         SRC_DIR="$WORK_TREE"
         [ -d "$SRC_DIR/hubble" ] || SRC_DIR="$HUBBLE_ROOT"
         export SRC_DIR OUT_DIR="$OUT_ROOT"

@@ -63,7 +63,9 @@ The beta is not on Samsung's update servers, so it is imported by hand (the Odin
 
 It unpacks the AP/BL/CP/CSC `.tar.md5` files to `out/odin/SM-S948B_EUX/`, checks every MD5
 (set `HUBBLE_SKIP_MD5=true` to skip, not recommended) and records the version in
-`out/hubble/source-SM-S948B.env`. On WSL, a file downloaded in Windows is at
+`out/hubble/source-SM-S948B.env`. It also writes `.hubble_imported`, so the build never tries
+to re-download that firmware from Samsung (not even with `make_rom --force`; see
+`patches/base/0002-download-skip-imported-firmware.patch`). On WSL, a file downloaded in Windows is at
 `/mnt/c/Users/<you>/Downloads/...`; importing from there is fine.
 
 The S26+ donor (SM-S947B) and the S20+ firmware (SM-G985F) are stable releases: the build
