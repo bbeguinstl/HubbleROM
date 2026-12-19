@@ -10,4 +10,6 @@
   0002), CSC build id parsing for `CSC_OMC_*` names, `ssi-diff`/`inspect-source` no longer
   abort under `set -eu`, the volume-key prompt uses one `getevent` for the whole wait.
 - base/ now points to the fork bbeguinstl/HubbleROM-Base (same commit 761303b).
+- Kernel slot: a relative `HUBBLE_KERNEL_OUT` is inside the kernel tree; docs/KERNEL.md
+  reviews GMKERNEL (mainline 7.2) and how to build it through the slot.
 - Not built or booted yet.
