@@ -19,6 +19,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   builds, not booted); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
   still default to `HUBBLE_KERNEL=base`. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
   for a non-Samsung system.
+- **Owner's priority (2026-12-19): the kernel first.** Bring GMKERNEL up on the y2slte, then
+  build HubbleROM, which will ship that 7.2 kernel instead of the base extremekrnl.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
 - Last updated: 2026-12-19.
 

@@ -14,6 +14,13 @@ Legend: ☐ to do · ◐ in progress · ☑ done
 - ☐ First boot of `HUBBLE_SOURCE=base` (validates kernel, installer, branding)
 - ☐ First boot of One UI 9.5; curate `hubble/ssi/essi_import.list` from logs
 
+## 0.1-k — kernel first (current priority)
+
+- ☐ Compare the y2slte memory map with the device's `/sys/firmware/fdt` ([KERNEL.md](KERNEL.md#y2slte-unification))
+- ☐ Build GMKERNEL with the y2slte patch (`./build.sh -m y2slte`) and boot it on the y2slte
+- ☐ Display, touch, battery, DVFS on the y2slte as on the x1slte; pstore logs for every failure
+- ☐ Then make it the HubbleROM kernel (`HUBBLE_KERNEL=custom` by default for y2slte)
+
 ## 0.2 — daily-driver basics
 
 - ☐ Calls, mobile data, Wi-Fi, Bluetooth, audio, fingerprint, camera
