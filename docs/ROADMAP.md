@@ -23,6 +23,7 @@ Legend: ☐ to do · ◐ in progress · ☑ done
 ## Later
 
 - ☐ Other S20 targets: y2s (G986B), x1s, x1slte, c1s, c2s, z3s, r8s
-- ☐ HubbleROM kernel 7.4 (`HUBBLE_KERNEL=custom`), see [KERNEL.md](KERNEL.md)
+- ☐ Owner's mainline kernel (GMKERNEL, Linux 7.2) with a mainline vendor: separate track,
+  phases M0–M5 in [MAINLINE_PLAN.md](MAINLINE_PLAN.md)
 - ☐ Extra debloat review for One UI 9.5 app names ([DEBLOAT.md](DEBLOAT.md))
 - ☐ CI that checks `hubble.sh prepare` and the installer transform on every PR

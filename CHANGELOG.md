@@ -12,4 +12,5 @@
 - base/ now points to the fork bbeguinstl/HubbleROM-Base (same commit 761303b).
 - Kernel slot: a relative `HUBBLE_KERNEL_OUT` is inside the kernel tree; docs/KERNEL.md
   reviews GMKERNEL (mainline 7.2) and how to build it through the slot.
+- docs/MAINLINE_PLAN.md: phased plan (M0–M5) for a mainline vendor on GMKERNEL.
 - Not built or booted yet.

@@ -73,7 +73,8 @@ driver ABI, which a mainline tree does not provide:
 
 Using it for HubbleROM means pairing it with a vendor built for mainline (Mesa, a DRM
 HWComposer, an open RIL), the way HyOS990 moved to the LineageOS vendor; that is a different
-ROM, not a kernel swap. Until then One UI builds keep `HUBBLE_KERNEL=base`.
+ROM, not a kernel swap. Until then One UI builds keep `HUBBLE_KERNEL=base`. That track is
+planned in [MAINLINE_PLAN.md](MAINLINE_PLAN.md).
 
 To build it through the slot anyway (for bring-up tests on the y2slte once a `y2slte.config`
 exists; the zip flashes `dtbo_lte.img` on SM-G985F, so the dtbo is copied under that name):
