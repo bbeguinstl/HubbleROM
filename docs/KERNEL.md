@@ -69,8 +69,10 @@ needed for One UI.)
 `hubble/kernel/gmkernel/0001-*.patch` (against `cb155a6`) unifies the y2slte with the x1slte
 board, since the stock 4.19 trees of the two differ only in a few values:
 
-- `exynos990-x1slte.dts` moves unchanged into `exynos990-hubble-lte-common.dtsi`; checked: the
-  x1slte DTB is byte-identical to before apart from the two new labels.
+- `exynos990-x1slte.dts` moves unchanged into `exynos990-hubble-lte-common.dtsi`. The branch
+  serves every Exynos 990 device, so this was checked with `make dtbs` before and after: all
+  other DTBs and DTBOs (x1slte included) are byte-identical; only the y2slte DTB changes and
+  its mainline DTBO is new. (`exynos990-win2_eur_open_00.dtbo` already fails to build upstream.)
 - `exynos990-y2slte.dts` sets the S20+ values: hubble2 S6E3HAB panel tables, 69x154 mm,
   `tsp_sec/y79a_y2.bin`, 4500 mAh and its battery/charger/USB NTC tables (from
   `exynos990-y2s_common.dtsi`, `exynos9830-hubbley2_input_common.dtsi`,

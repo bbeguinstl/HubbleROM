@@ -1,12 +1,13 @@
-From be778b28653d8cd80ac421b47404271a4409e26f Mon Sep 17 00:00:00 2001
+From 98856c135347ad036ebcc5688cb9438ec0d71d74 Mon Sep 17 00:00:00 2001
 From: HubbleROM bot <noreply@anthropic.com>
 Date: Sat, 19 Dec 2026 20:01:51 +0000
 Subject: [PATCH] arm64: dts: exynos990: unify y2slte with the x1slte board
 
 The S20+ LTE (y2slte, SM-G985F) is the S20 LTE board with other values.
-Move exynos990-x1slte.dts unchanged into exynos990-hubble-lte-common.dtsi
-and add labels for the per-board nodes (touchscreen, panel lookup). The
-x1slte DTB is byte-identical to before apart from the two new labels.
+Move exynos990-x1slte.dts unchanged into exynos990-hubble-lte-common.dtsi.
+Checked with `make dtbs` before and after: every Exynos 990 DTB and DTBO,
+the x1slte included, is byte-identical; only the y2slte DTB changes and its
+mainline DTBO is new (win2_eur_open_00.dtbo fails the same way on both).
 
 exynos990-y2slte.dts now uses the common board and sets the values the
 stock 4.19 trees give the y2slte (exynos990-y2s_common.dtsi,
@@ -26,15 +27,14 @@ Claude-Session: https://claude.ai/code/session_01Jkt9W574UsWRQEHaB1yRHB
 ---
  arch/arm64/boot/dts/exynos/Makefile           |   1 +
  .../exynos/exynos990-hubble-lte-common.dtsi   | 475 ++++++++++++++++++
- .../dts/exynos/exynos990-x1slte-display.dtsi  |   2 +-
  .../boot/dts/exynos/exynos990-x1slte.dts      | 463 +----------------
- .../boot/dts/exynos/exynos990-y2slte.dts      |  71 ++-
+ .../boot/dts/exynos/exynos990-y2slte.dts      |  72 ++-
  .../exynos990-y2slte_eur_open_mainline.dtso   |  19 +
  arch/arm64/configs/y2slte.config              | 119 +++++
  build.sh                                      |   2 +-
  build/dtconfigs/y2slte.cfg                    |  10 +-
  scripts/sleepyhead/exynos990-devices.json     |   5 +-
- 10 files changed, 690 insertions(+), 477 deletions(-)
+ 9 files changed, 690 insertions(+), 476 deletions(-)
  create mode 100644 arch/arm64/boot/dts/exynos/exynos990-hubble-lte-common.dtsi
  create mode 100644 arch/arm64/boot/dts/samsung/exynos990-y2slte_eur_open_mainline.dtso
  create mode 100644 arch/arm64/configs/y2slte.config
@@ -53,7 +53,7 @@ index 9afcf2435..7a10a2834 100644
  
 diff --git a/arch/arm64/boot/dts/exynos/exynos990-hubble-lte-common.dtsi b/arch/arm64/boot/dts/exynos/exynos990-hubble-lte-common.dtsi
 new file mode 100644
-index 000000000..84f353c1b
+index 000000000..a5d617ea1
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos990-hubble-lte-common.dtsi
 @@ -0,0 +1,475 @@
@@ -63,7 +63,7 @@ index 000000000..84f353c1b
 + * Galaxy S20+ y2slte) on the One UI vendor: same SoC wiring, S6E3HAB panel,
 + * SEC_TS touch, MAX77705 and carve-outs. Moved unchanged from
 + * exynos990-x1slte.dts; each board's .dts sets its model and overrides the
-+ * labelled per-board values (panel, touch firmware, battery).
++ * per-board values (panel, touch firmware, battery).
 + *
 + * Copyright (c) 2024, Umer Uddin <umer.uddin@mentallysanemainliners.org>
 + */
@@ -358,7 +358,7 @@ index 000000000..84f353c1b
 +	clock-frequency = <400000>;
 +	status = "okay";
 +
-+	hubble_tsp: touchscreen@48 {
++	touchscreen@48 {
 +		compatible = "sec,sec_ts";
 +		reg = <0x48>;
 +		pinctrl-names = "on_state", "off_state";
@@ -532,19 +532,6 @@ index 000000000..84f353c1b
 +		};
 +	};
 +};
-diff --git a/arch/arm64/boot/dts/exynos/exynos990-x1slte-display.dtsi b/arch/arm64/boot/dts/exynos/exynos990-x1slte-display.dtsi
-index 4b181289c..e376d1fbc 100644
---- a/arch/arm64/boot/dts/exynos/exynos990-x1slte-display.dtsi
-+++ b/arch/arm64/boot/dts/exynos/exynos990-x1slte-display.dtsi
-@@ -533,7 +533,7 @@ short-detect {
- 			from-lpm = <0>;
- 		};
- 	};
--	panel-lookup {
-+	hubble_panel_lookup: panel-lookup {
- 		panel-name =
- 			/* OSC:96.5MHz */
- 			"s6e3hab_hubble1_a3_s0_preliminary_osc_96_5m",
 diff --git a/arch/arm64/boot/dts/exynos/exynos990-x1slte.dts b/arch/arm64/boot/dts/exynos/exynos990-x1slte.dts
 index 62ed69b2f..d507349de 100644
 --- a/arch/arm64/boot/dts/exynos/exynos990-x1slte.dts
@@ -1022,10 +1009,10 @@ index 62ed69b2f..d507349de 100644
 -	};
  };
 diff --git a/arch/arm64/boot/dts/exynos/exynos990-y2slte.dts b/arch/arm64/boot/dts/exynos/exynos990-y2slte.dts
-index f97440517..cd9758de6 100644
+index f97440517..513a102c2 100644
 --- a/arch/arm64/boot/dts/exynos/exynos990-y2slte.dts
 +++ b/arch/arm64/boot/dts/exynos/exynos990-y2slte.dts
-@@ -1,13 +1,78 @@
+@@ -1,13 +1,79 @@
  // SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
  /*
 - * Samsung Galaxy S20+ (y2slte/SM-G985F).
@@ -1057,7 +1044,7 @@ index f97440517..cd9758de6 100644
 +	size = <69 154>;
 +};
 +
-+&hubble_panel_lookup {
++&{/panel_drv@0/panel-lookup} {
 +	panel-name =
 +		/* OSC:96.5MHz */
 +		"s6e3hab_hubble2_a3_s0_preliminary_osc_96_5m",
@@ -1069,7 +1056,8 @@ index f97440517..cd9758de6 100644
 +		"s6e3hab_hubble2_a3_s0_default_rev03";
 +};
 +
-+&hubble_tsp {
++/* SEC_TS Y79A on hsi2c_15, as on the x1slte */
++&{/soc@0/usi@108d00c0/i2c@108d0000/touchscreen@48} {
 +	sec,firmware_name = "tsp_sec/y79a_y2.bin";
 +};
 +
