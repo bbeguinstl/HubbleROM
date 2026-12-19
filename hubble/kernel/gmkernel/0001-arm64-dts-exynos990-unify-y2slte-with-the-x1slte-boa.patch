@@ -1,4 +1,4 @@
-From 98856c135347ad036ebcc5688cb9438ec0d71d74 Mon Sep 17 00:00:00 2001
+From bf79b7da12a63da71331c6ad2f0af2a64d423b47 Mon Sep 17 00:00:00 2001
 From: HubbleROM bot <noreply@anthropic.com>
 Date: Sat, 19 Dec 2026 20:01:51 +0000
 Subject: [PATCH] arm64: dts: exynos990: unify y2slte with the x1slte board
@@ -15,11 +15,20 @@ exynos9830-hubbley2_input_common.dtsi, battery_data_hubbley2_17.dtsi):
 hubble2 S6E3HAB panel tables, 69x154 mm, tsp_sec/y79a_y2.bin, 4500 mAh,
 and its battery, charger and USB NTC tables.
 
-Also: y2slte.config (the x1slte options), a mainline DTBO for the y2slte
-like the x1slte one, the y2slte manifest entry and the x1slte cmdline
-extras in build.sh for the y2slte.
+Also: y2slte.config (the x1slte options, s2idle included), a mainline DTBO
+for the y2slte like the x1slte one, the y2slte manifest entry and the
+x1slte cmdline extras in build.sh for the y2slte.
 
-Not tested on hardware. The memory map and carve-outs are the x1slte
+Two x1slte-only gates now include the y2slte, which has the same parts:
+- exynos990-camera-ids: the stock y2slte IDs are the x1slte's (52/54/53/38);
+  without them the camera HAL crashes. Its IMX518 ToF (122) is not exposed.
+- decon_core: the y2slte keeps 120 Hz HS like the x1slte (same S6E3HAB modes)
+  instead of the 60 Hz bring-up fallback.
+
+Built: ./build.sh -m y2slte gives a 46809088-byte boot.img (BOOT is
+61865984).
+
+Not booted on hardware. The memory map and carve-outs are the x1slte
 ones; check them against the y2slte's /sys/firmware/fdt before booting.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -30,11 +39,13 @@ Claude-Session: https://claude.ai/code/session_01Jkt9W574UsWRQEHaB1yRHB
  .../boot/dts/exynos/exynos990-x1slte.dts      | 463 +----------------
  .../boot/dts/exynos/exynos990-y2slte.dts      |  72 ++-
  .../exynos990-y2slte_eur_open_mainline.dtso   |  19 +
- arch/arm64/configs/y2slte.config              | 119 +++++
+ arch/arm64/configs/y2slte.config              | 117 +++++
  build.sh                                      |   2 +-
  build/dtconfigs/y2slte.cfg                    |  10 +-
+ drivers/misc/exynos990-camera-ids.c           |   4 +-
+ drivers/video/fbdev/exynos/dpu30/decon_core.c |   2 +
  scripts/sleepyhead/exynos990-devices.json     |   5 +-
- 9 files changed, 690 insertions(+), 476 deletions(-)
+ 11 files changed, 693 insertions(+), 477 deletions(-)
  create mode 100644 arch/arm64/boot/dts/exynos/exynos990-hubble-lte-common.dtsi
  create mode 100644 arch/arm64/boot/dts/samsung/exynos990-y2slte_eur_open_mainline.dtso
  create mode 100644 arch/arm64/configs/y2slte.config
@@ -1122,10 +1133,10 @@ index 000000000..cd877f72f
 +};
 diff --git a/arch/arm64/configs/y2slte.config b/arch/arm64/configs/y2slte.config
 new file mode 100644
-index 000000000..f893cbe24
+index 000000000..3c3a0a2de
 --- /dev/null
 +++ b/arch/arm64/configs/y2slte.config
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,117 @@
 +# Configuration specific to y2slte (unified with x1slte; same board options).
 +CONFIG_LOCALVERSION="-y2slte"
 +CONFIG_EXYNOS990_BOOT_TRACE=y
@@ -1229,13 +1240,11 @@ index 000000000..f893cbe24
 +CONFIG_ONEUI7_WORKAROUND=y
 +
 +# debug: start the hardware watchdog at boot so silent hangs reset warm (RAM kept) and leave a prevboot trace
-+CONFIG_CMDLINE="androidboot.hardware=exynos990 androidboot.boot_devices=13100000.ufs androidboot.fstab_suffix=exynos990 clk_ignore_unused pd_ignore_unused printk.devkmsg=on pstore.kmsg_bytes=16384 log_buf_len=2M s3c2410_wdt.tmr_atboot=1"
++# mem_sleep_default=s2idle: PSCI SYSTEM_SUSPEND ("deep") never returns on the 990 without the vendor PMU setup
++CONFIG_CMDLINE="androidboot.hardware=exynos990 androidboot.boot_devices=13100000.ufs androidboot.fstab_suffix=exynos990 clk_ignore_unused pd_ignore_unused printk.devkmsg=on pstore.kmsg_bytes=16384 log_buf_len=2M s3c2410_wdt.tmr_atboot=1 mem_sleep_default=s2idle"
 +
 +# shortcut: camera HAL needs sensor IDs in sysfs or it crashes (apexd revert + reboot)
-+CONFIG_X1S_CAMERA_STUB=y
-+
-+# shortcut: suspend never resumes yet; keep the system awake
-+CONFIG_X1S_NO_SUSPEND=y
++CONFIG_EXYNOS990_CAMERA_SENSOR_IDS=y
 +
 +# S20 touch: SEC_TS Y79A from the 5.15 port
 +CONFIG_TOUCHSCREEN_SEC_TS_Y79A=y
@@ -1273,6 +1282,34 @@ index 1aff8fa74..08cc189cb 100644
 +exynos990-y2slte_eur_open_mainline.dtbo
 +  custom0=0x00000000
 +  custom1=0xff000000
+diff --git a/drivers/misc/exynos990-camera-ids.c b/drivers/misc/exynos990-camera-ids.c
+index 25da9b5c0..b67a550b6 100644
+--- a/drivers/misc/exynos990-camera-ids.c
++++ b/drivers/misc/exynos990-camera-ids.c
+@@ -67,7 +67,9 @@ static int __init exynos990_camera_ids_init(void)
+ 
+ 	if (of_machine_is_compatible("samsung,r8s"))
+ 		camera_ids = &r8s_ids;
+-	else if (of_machine_is_compatible("samsung,x1slte"))
++	/* The y2slte's stock IDs are the x1slte's; its IMX518 ToF (122) is not exposed. */
++	else if (of_machine_is_compatible("samsung,x1slte") ||
++		 of_machine_is_compatible("samsung,y2slte"))
+ 		camera_ids = &x1slte_ids;
+ 	else
+ 		return 0;
+diff --git a/drivers/video/fbdev/exynos/dpu30/decon_core.c b/drivers/video/fbdev/exynos/dpu30/decon_core.c
+index 48faa1a9c..73da01101 100644
+--- a/drivers/video/fbdev/exynos/dpu30/decon_core.c
++++ b/drivers/video/fbdev/exynos/dpu30/decon_core.c
+@@ -3696,6 +3696,8 @@ static int decon_set_vrr(struct decon_device *decon,
+ 			vrr_config->fps = 60;
+ 		vrr_config->mode = WIN_VRR_HS_MODE;
+ 	} else if (!of_machine_is_compatible("samsung,x1slte") &&
++		   /* same S6E3HAB modes as the x1slte */
++		   !of_machine_is_compatible("samsung,y2slte") &&
+ 		   (vrr_config->fps > 60 || vrr_config->mode == WIN_VRR_HS_MODE)) {
+ 		/* Other boards still need the 60NS bring-up workaround. */
+ 		vrr_config->fps = 60;
 diff --git a/scripts/sleepyhead/exynos990-devices.json b/scripts/sleepyhead/exynos990-devices.json
 index ae2776a60..13e184fed 100644
 --- a/scripts/sleepyhead/exynos990-devices.json
