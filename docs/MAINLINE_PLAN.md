@@ -3,8 +3,12 @@
 Goal: run Android on the owner's mainline kernel
 ([GMKERNEL](https://github.com/edugrepo1-jpg/GMKERNEL), Linux 7.2) on the y2slte, with a vendor
 built for mainline instead of Samsung's, and later carry a One UI or other system on top.
-Status: **plan only, nothing started.** Written 2026-12-19 after reviewing GMKERNEL at
-`cb155a6` ([KERNEL.md](KERNEL.md#candidate-gmkernel-mainline-linux-72)).
+Status: **plan only, nothing started, and not needed for One UI**: GMKERNEL's x1slte
+configuration already runs the One UI vendor on 7.2 with Samsung's drivers ported
+([KERNEL.md](KERNEL.md#candidate-gmkernel-linux-72-with-samsung-drivers)). Keep this only for a
+non-Samsung system on the pure mainline (r8s-style) stack.
+ Written 2026-12-19 after reviewing GMKERNEL at
+`cb155a6`.
 
 ## Why it is a separate track
 
