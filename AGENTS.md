@@ -16,7 +16,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   installer transform). **No real build or boot yet.**
 - The owner's mainline kernel (GMKERNEL, Linux 7.2) was reviewed: it cannot drive the One UI
   vendor yet; see [docs/KERNEL.md](docs/KERNEL.md#candidate-gmkernel-mainline-linux-72).
-  One UI builds keep `HUBBLE_KERNEL=base`.
+  One UI builds keep `HUBBLE_KERNEL=base`. The owner chose to plan a mainline vendor as a
+  separate track: [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) (plan only, M0 not started).
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
 - Last updated: 2026-12-19.
 
@@ -54,7 +55,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `hubble/debloat/` | extra debloat list |
 | `overlay/` | files placed over the base tree in `work/` |
 | `patches/base/` | patches applied to base files in `work/` |
-| `docs/` | building, porting notes, kernel, roadmap, base updates |
+| `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates |
 
 ## Review checklist (for Gemini/Antigravity or any reviewer)
 
