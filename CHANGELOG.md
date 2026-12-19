@@ -13,4 +13,6 @@
 - Kernel slot: a relative `HUBBLE_KERNEL_OUT` is inside the kernel tree; docs/KERNEL.md
   reviews GMKERNEL (mainline 7.2) and how to build it through the slot.
 - docs/MAINLINE_PLAN.md: phased plan (M0–M5) for a mainline vendor on GMKERNEL.
+- GMKERNEL y2slte unification patch (`hubble/kernel/gmkernel/`); KERNEL.md corrected: the
+  x1slte config runs the One UI vendor.
 - Not built or booted yet.

@@ -14,10 +14,11 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 
 - Build system written and unit-tested with fake inputs (prepare, import-fw, QSSI bridge,
   installer transform). **No real build or boot yet.**
-- The owner's mainline kernel (GMKERNEL, Linux 7.2) was reviewed: it cannot drive the One UI
-  vendor yet; see [docs/KERNEL.md](docs/KERNEL.md#candidate-gmkernel-mainline-linux-72).
-  One UI builds keep `HUBBLE_KERNEL=base`. The owner chose to plan a mainline vendor as a
-  separate track: [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) (plan only, M0 not started).
+- The owner's kernel GMKERNEL (Linux 7.2 with Samsung drivers ported) runs the One UI vendor on
+  the x1slte. `hubble/kernel/gmkernel/0001-*.patch` unifies the y2slte with that board (DTB
+  builds, not booted); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
+  still default to `HUBBLE_KERNEL=base`. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
+  for a non-Samsung system.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
 - Last updated: 2026-12-19.
 

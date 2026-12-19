@@ -42,54 +42,70 @@ The zip flashes `boot.img` to `boot`, `dtbo.img` to `dtbo` and, on SM-G985F only
 5. Provide `dtbo.img` (5G) and `dtbo_lte.img` (LTE) built from the same tree, or the device
    keeps a dtbo that may not match.
 
-A mainline-based 7.x kernel will not have Samsung's vendor driver ABI (display, camera, modem,
-NPU). Plan the vendor side together with the kernel; HyOS990's move to the LineageOS vendor
-is a reference for what that costs.
+A pure mainline 7.x kernel does not have Samsung's vendor driver ABI (display, camera, modem,
+NPU); GMKERNEL's x1slte config shows the other way: port those drivers into the 7.x tree.
 
-## Candidate: GMKERNEL (mainline Linux 7.2)
+## Candidate: GMKERNEL (Linux 7.2 with Samsung drivers)
 
 [edugrepo1-jpg/GMKERNEL](https://github.com/edugrepo1-jpg/GMKERNEL), branch
 `exynos990-mainline-7`, is the owner's Linux **7.2.15** tree for the Exynos 990 (reviewed at
-`cb155a6`, 2026-12-19). What it is today:
+`cb155a6`, 2026-12-19). It has two kinds of board:
 
-- Mainline Linux, developed on the S20 FE (r8s) for a Debian/GNOME userspace (VibeOS):
-  Panfrost GPU, DRM/KMS display, ath11k Wi-Fi, `s5123-cp` modem driver, ABOX sound, mainline
-  UFS. Its README lists what works on the r8s.
-- The y2s/y2slte device trees are 13-line stubs on top of
-  `exynos990-hubble-canvas-common.dtsi` (initial bring-up: keys, UFS and USB rails). There is
-  no `y2slte.config` fragment yet, which `build.sh` requires.
-- Android bits present in `exynos9830_defconfig`: binderfs, EROFS, F2FS, BPF syscall and
-  cgroup-BPF, PSI, dm-verity.
+- **r8s (S20 FE):** pure mainline for a Debian/GNOME userspace (VibeOS): Panfrost, DRM/KMS,
+  ath11k, `s5123-cp`. That alone cannot run One UI.
+- **x1slte (S20 LTE):** the same tree plus Samsung's drivers ported to 7.2, so that the
+  **One UI vendor** runs on it: Mali kbase r38p1 (matches the vendor blob), the legacy
+  DECON fbdev with the S6E3HAB panel (the One UI composer HAL uses fb0), TEEgris and its
+  secure UFS transport, `/dev/ssp`, SEC_TS touch, legacy iptables for netd, schedtune compat
+  for the 4.19-era cgroups.json (`arch/arm64/configs/x1slte.config`). The owner reports that
+  it boots, with display, 120 Hz, suspend, touch, battery and DVFS working.
 
-**It cannot run One UI as it stands.** One UI's Samsung vendor talks to Samsung's downstream
-driver ABI, which a mainline tree does not provide:
+So the x1slte path is a kernel swap for HubbleROM, not a new vendor. (The first review of this
+tree only read the r8s side and got this wrong; [MAINLINE_PLAN.md](MAINLINE_PLAN.md) is not
+needed for One UI.)
 
-| One UI vendor part | Needs | GMKERNEL has |
-|---|---|---|
-| Graphics (`libGLES_mali`, gralloc) | Mali kbase (`/dev/mali0`) | Panfrost (Mesa only) |
-| HWComposer / Composer3 bridge | Samsung DECON/DPU ioctls | DRM/KMS |
-| RIL | Samsung `cbd`/`umts_*` IPC devices | `s5123-cp` (ModemManager) |
-| Camera, NPU, sensors (SSP), TEEgris | downstream drivers | not done / different stack |
+### y2slte unification
 
-Using it for HubbleROM means pairing it with a vendor built for mainline (Mesa, a DRM
-HWComposer, an open RIL), the way HyOS990 moved to the LineageOS vendor; that is a different
-ROM, not a kernel swap. Until then One UI builds keep `HUBBLE_KERNEL=base`. That track is
-planned in [MAINLINE_PLAN.md](MAINLINE_PLAN.md).
+`hubble/kernel/gmkernel/0001-*.patch` (against `cb155a6`) unifies the y2slte with the x1slte
+board, since the stock 4.19 trees of the two differ only in a few values:
 
-To build it through the slot anyway (for bring-up tests on the y2slte once a `y2slte.config`
-exists; the zip flashes `dtbo_lte.img` on SM-G985F, so the dtbo is copied under that name):
+- `exynos990-x1slte.dts` moves unchanged into `exynos990-hubble-lte-common.dtsi`; checked: the
+  x1slte DTB is byte-identical to before apart from the two new labels.
+- `exynos990-y2slte.dts` sets the S20+ values: hubble2 S6E3HAB panel tables, 69x154 mm,
+  `tsp_sec/y79a_y2.bin`, 4500 mAh and its battery/charger/USB NTC tables (from
+  `exynos990-y2s_common.dtsi`, `exynos9830-hubbley2_input_common.dtsi`,
+  `battery_data_hubbley2_17.dtsi`).
+- `y2slte.config`, a mainline DTBO and the manifest entry, like the x1slte.
+
+Built: the y2slte DTB and DTBO compile. **Not booted.** The memory map and carve-outs are the
+x1slte ones (same 8 GB, same firmware); before the first boot, compare them with the y2slte's
+own device tree from TWRP:
 
 ```bash
-cat >> hubble.local.env << 'EOF'
+adb pull /sys/firmware/fdt y2slte.fdt && dtc -I dtb -O dts y2slte.fdt > y2slte-stock.dts
+```
+
+Apply it in the kernel tree:
+
+```bash
+git am ~/HubbleROM/hubble/kernel/gmkernel/0001-*.patch
+```
+
+To build it through the slot (the zip flashes `dtbo_lte.img` on SM-G985F, so the dtbo is copied
+under that name):
+
+```bash
+cat >> hubble.local.env << 'END'
 HUBBLE_KERNEL=custom
 HUBBLE_KERNEL_REPO=https://github.com/edugrepo1-jpg/GMKERNEL
 HUBBLE_KERNEL_BRANCH=exynos990-mainline-7
 HUBBLE_KERNEL_BUILD_CMD="./build.sh -m y2slte --no-zip && cp build/out/y2slte/dtbo.img build/out/y2slte/dtbo_lte.img"
 HUBBLE_KERNEL_OUT=build/out/y2slte
-EOF
+END
 ```
 
-A relative `HUBBLE_KERNEL_OUT` is inside the kernel tree. Not tested yet.
+A relative `HUBBLE_KERNEL_OUT` is inside the kernel tree. Use `HUBBLE_KERNEL_SYNC=false` with a
+local clone that has the patch applied until it is merged upstream. Not tested yet.
 
 At install time the user can answer "keep the current kernel" (Vol-) to test a kernel that
 was flashed separately.
