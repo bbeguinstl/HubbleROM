@@ -88,7 +88,7 @@ adb pull /sys/firmware/fdt y2slte.fdt && dtc -I dtb -O dts y2slte.fdt > y2slte-s
 Apply it in the kernel tree:
 
 ```bash
-git am ~/HubbleROM/hubble/kernel/gmkernel/0001-*.patch
+git am --keep-cr ~/HubbleROM/hubble/kernel/gmkernel/0001-*.patch
 ```
 
 To build it through the slot (the zip flashes `dtbo_lte.img` on SM-G985F, so the dtbo is copied

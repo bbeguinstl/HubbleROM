@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.sh text eol=lf
-*.patch text eol=lf
+patches/base/*.patch text eol=lf
+hubble/kernel/**/*.patch -text
 *.img binary
 *.apk binary
