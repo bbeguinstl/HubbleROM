@@ -14,8 +14,11 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 
 - Build system written and unit-tested with fake inputs (prepare, import-fw, QSSI bridge,
   installer transform). **No real build or boot yet.**
+- The owner's mainline kernel (GMKERNEL, Linux 7.2) was reviewed: it cannot drive the One UI
+  vendor yet; see [docs/KERNEL.md](docs/KERNEL.md#candidate-gmkernel-mainline-linux-72).
+  One UI builds keep `HUBBLE_KERNEL=base`.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
-- Last updated: 2026-12-18.
+- Last updated: 2026-12-19.
 
 ## Rules
 

@@ -6,7 +6,8 @@
 #   prebuilt  copy hubble/kernel/prebuilt/<TARGET_CODENAME>/{boot,dtbo,dtbo_lte}.img
 #   custom    clone/build HUBBLE_KERNEL_REPO (HUBBLE_KERNEL_BRANCH) with
 #             HUBBLE_KERNEL_BUILD_CMD; the command must leave the images in
-#             HUBBLE_KERNEL_OUT (default <tree>/out/<TARGET_CODENAME>)
+#             HUBBLE_KERNEL_OUT (relative to the kernel tree; default
+#             out/<TARGET_CODENAME>)
 #
 # `./hubble.sh prepare` disables the extremekrnl module for prebuilt/custom.
 # Contract for any kernel plugged in here: docs/KERNEL.md.
@@ -49,7 +50,10 @@ case "$HUBBLE_KERNEL" in
         LOG "- Building custom kernel: $HUBBLE_KERNEL_BUILD_CMD"
         (cd "$HUBBLE_KERNEL_DIR" && TARGET_CODENAME="$TARGET_CODENAME" bash -c "$HUBBLE_KERNEL_BUILD_CMD") \
             || ABORT "HubbleROM: custom kernel build failed"
-        HUBBLE_INSTALL_KERNEL_IMAGES "${HUBBLE_KERNEL_OUT:-$HUBBLE_KERNEL_DIR/out/$TARGET_CODENAME}"
+        HUBBLE_KERNEL_OUT="${HUBBLE_KERNEL_OUT:-out/$TARGET_CODENAME}"
+        # A relative HUBBLE_KERNEL_OUT is inside the kernel tree.
+        [[ "$HUBBLE_KERNEL_OUT" == /* ]] || HUBBLE_KERNEL_OUT="$HUBBLE_KERNEL_DIR/$HUBBLE_KERNEL_OUT"
+        HUBBLE_INSTALL_KERNEL_IMAGES "$HUBBLE_KERNEL_OUT"
         unset HUBBLE_KERNEL_DIR
         ;;
     *)
