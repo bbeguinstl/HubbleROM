@@ -45,11 +45,11 @@ case "$HUBBLE_KERNEL" in
         mkdir -p "$HUBBLE_GMK_DIR"
         if [ ! -s "$HUBBLE_GMK_ZIP" ] || ! sha256sum "$HUBBLE_GMK_ZIP" | grep -q "^$HUBBLE_GMKERNEL_SHA256 "; then
             LOG "- Downloading GMKERNEL: $HUBBLE_GMKERNEL_URL"
-            # The repository is private: plain curl gets a 404, so fall back to
-            # the user's gh login (gh auth login) through the contents API.
+            # Plain download (the repository is public). If it fails, try the
+            # user's gh login through the contents API (e.g. a private fork).
             if ! curl -fsL --retry 3 -o "$HUBBLE_GMK_ZIP.part" "$HUBBLE_GMKERNEL_URL"; then
                 command -v gh > /dev/null 2>&1 && [ -n "$HUBBLE_GMKERNEL_GH" ] \
-                    || ABORT "HubbleROM: GMKERNEL download failed (private repository? run: gh auth login)"
+                    || ABORT "HubbleROM: GMKERNEL download failed (no network? or set HUBBLE_GMKERNEL_URL)"
                 LOG "- Plain download refused, using gh: $HUBBLE_GMKERNEL_GH"
                 gh api -H "Accept: application/vnd.github.raw" "$HUBBLE_GMKERNEL_GH" > "$HUBBLE_GMK_ZIP.part" \
                     || ABORT "HubbleROM: GMKERNEL download failed (run: gh auth login)"

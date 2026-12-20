@@ -484,10 +484,10 @@ cmd_doctor()
         ok "base/ at $(git -C "$BASE_DIR" rev-parse --short HEAD 2> /dev/null)"
     fi
     if [ "$HUBBLE_KERNEL" = "gmkernel" ]; then
-        if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
-            ok "gh logged in (downloads GMKERNEL from the private kernel-builds branch)"
+        if command -v curl > /dev/null 2>&1; then
+            ok "curl (downloads GMKERNEL 7.2 from the kernel-builds branch)"
         else
-            bad "HUBBLE_KERNEL=gmkernel needs gh logged in: gh auth login (or HUBBLE_KERNEL=base)"
+            bad "HUBBLE_KERNEL=gmkernel needs curl: sudo apt install -y curl"
         fi
     fi
     if [ -f "$LOCAL_ENV" ]; then ok "hubble.local.env present"
