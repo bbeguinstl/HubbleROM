@@ -154,17 +154,30 @@ Plan (in order; tick and commit as you go):
      run. So **cpif probes before its boot SPI device and gives up instead of deferring**:
      no `/dev/umts_boot0`, so `cbd` (cpboot-daemon) dies in a loop (SIGKILL by init) and RILD
      never connects ("Connect_RILD_Internal: Connection refused").
-     **Next fix (small, in our fork's `exynos990-mainline-7`):**
-     1. `drivers/soc/samsung/cpif/link_device.c` around line 3708 (`cpboot_spi_bus_num`):
-        when `cpboot_spi_get_device()` returns NULL, return `ERR_PTR(-EPROBE_DEFER)` from
-        `create_link_device()` and make `cpif_probe()` (modem_main.c) pass `-EPROBE_DEFER`
-        up instead of turning it into -ENOMEM; free/undo what it set up before (GPIO IRQs
-        registered by `s5100_init_modemctl_device`) or the retry will fail on busy IRQs.
-     2. `boot_device_spi.c`: add `static const struct spi_device_id cpboot_spi_id[] =
-        {{ "exynos-cp-spi" }, {}};` + `.id_table` (kernel warns "has no spi_device_id").
-     3. Rebuild `./build.sh -m y2slte -k -j 4`, upload to `kernel-builds`, owner tests.
-        Expect next: `/dev/umts_boot0`, cbd loading the CP image over SPI, then the GEN4 link
-        (`exynos_pcie_host_v1_poweron` shim). That is the next likely failure point.
+     **Fix built and uploaded (2026-12-20): commit `4c8a7718e` on our fork's
+     `exynos990-mainline-7`, `kernel-builds`
+     `gmkernel/y2slte/GMKERNEL-y2slte-4c8a771-modem-spi-defer.zip` (built, not booted).**
+     1. `drivers/soc/samsung/cpif/link_device.c` (`create_link_device()`): for
+        `LINK_ATTR_MEM_BOOT` + `LINK_ATTR_XMIT_BTDLR` + `LINK_ATTR_XMIT_BTDLR_SPI`, check
+        `cpboot_spi_get_device(bus_num)` before allocating anything and return
+        `ERR_PTR(-EPROBE_DEFER)` while `spi16.0` has not probed (also `ERR_PTR(-EINVAL)` if
+        `cpboot_spi_bus_num` is missing).
+     2. `cpif/modem_main.c` (`cpif_probe()`): propagate `IS_ERR(ld)` (so `-EPROBE_DEFER`
+        reaches the driver core instead of -ENOMEM), undo modemctl setup and return `err`.
+     3. `cpif/modem_ctrl_s5100.c`: new `s5100_deinit_modemctl_device()` undoes the GPIOs
+        (fields start at -1, only requested ones freed), `wakeup_wq`/`crash_wq`,
+        reboot/PM notifiers, the `sim` sysfs group, wake lock and drvdata; also used on
+        partial init failure. `modem_variation` gets `call_modem_deinit_func()`;
+        `abox.h`/`abox_vss.c` and `modem_notifier.h/.c` get matching unregister helpers.
+        (No GPIO IRQs are registered at probe time; those come in power_on later.)
+     4. `cpif/boot_device_spi.c`: `spi_device_id` table for `exynos-cp-spi` (removes the
+        "has no spi_device_id" warning).
+     - **Awaiting owner test of `4c8a771-modem-spi-defer`.** Expected in dmesg:
+       `boot spi16 not probed yet, deferring probe`, then `cpif_probe` retried after
+       `cpboot_spi_probe: bus_num:16`, `/dev/umts_boot0` created, `cbd` loading the CP image
+       over SPI. Next likely failure points if it still fails: cbd/firmware load over SPI, or
+       the GEN4 link (`exynos_pcie_host_v1_poweron` shim in `pcie-exynos990-gen4.c`; compare
+       `drivers/misc/s5123-cp.c`).
      Logs the owner sent stay private (they hold the IMEI); never commit them.
 4. [ ] Owner tests the build (logs: `tools/collect-modem-logs.sh gmkernel`): look for
    `cpif`/`s5100`/`s51xx`/`pcie` in dmesg, `/dev/umts_boot0`, `cbd` in logcat.
