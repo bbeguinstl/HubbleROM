@@ -136,8 +136,9 @@ Plan (in order; tick and commit as you go):
      here** (compare with `drivers/misc/s5123-cp.c`, which works on the r8s).
    - pin config names/pulls translated from the stock dtsi; pcie_1 copied from the r8s.
    - **Source of truth: our fork** https://github.com/bbeguinstl/GMKERNEL-y2slte, branch
-     `y2slte-modem` (Wi-Fi WIP: branch `y2slte-wifi`). Owner's rule: commit kernel work
-     there. The `wip/` patches in HubbleROM are a backup and may lag behind.
+     `exynos990-mainline-7` only (owner's rule: everything on the mainline branch, no
+     feature branches; merge, never force-push). Modem and the Wi-Fi WIP (CONFIG_BCM4375
+     off, does not build yet) are merged there. The `wip/` patches in HubbleROM are a backup and may lag behind.
    - **Audio bootloop warning (owner, 2026-12-20):** Miguel's vendor ABOX port bootloops
      (x1slte: `abox_vdma_init()` -> hard lockup on CPU 3, README.sleepyhead.md b106; b107
      boots without the 32 VDMA platform devices). The modem test build turns the ABOX off
