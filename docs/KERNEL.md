@@ -66,7 +66,7 @@ needed for One UI.)
 
 ### y2slte unification
 
-`hubble/kernel/gmkernel/0001-*.patch` (against `5bac493`) unifies the y2slte with the x1slte
+`hubble/kernel/gmkernel/0001-*.patch` (against `f6bb099`, the branch tip on 2026-12-20) unifies the y2slte with the x1slte
 board, since the stock 4.19 trees of the two differ only in a few values:
 
 - `exynos990-x1slte.dts` moves unchanged into `exynos990-hubble-lte-common.dtsi`. The branch
@@ -77,11 +77,13 @@ board, since the stock 4.19 trees of the two differ only in a few values:
   `tsp_sec/y79a_y2.bin`, 4500 mAh and its battery/charger/USB NTC tables (from
   `exynos990-y2s_common.dtsi`, `exynos9830-hubbley2_input_common.dtsi`,
   `battery_data_hubbley2_17.dtsi`).
-- `y2slte.config`, a mainline DTBO and the manifest entry, like the x1slte.
+- `y2slte.config`, a mainline DTBO and the manifest entry, like the x1slte. The newer x1slte
+  fixes (panel DDI flash over SPI, 120 Hz OSC/mAFPC, USB wakelock, brightness) reach the y2slte
+  through the shared dtsi and the regenerated config.
 - Two x1slte-only gates also take the y2slte: the camera sensor IDs (same stock IDs; without
   them the camera HAL crashes) and 120 Hz HS in `decon_core.c` (same S6E3HAB modes).
 
-Built: `./build.sh -m y2slte` gives a 46809088-byte `boot.img` (BOOT is 61865984). **Not booted.** The memory map and carve-outs are the
+Built: `./build.sh -m y2slte` gives a 47929344-byte `boot.img` (BOOT is 61865984). **Not booted.** The memory map and carve-outs are the
 x1slte ones (same 8 GB, same firmware); before the first boot, compare them with the y2slte's
 own device tree from TWRP:
 

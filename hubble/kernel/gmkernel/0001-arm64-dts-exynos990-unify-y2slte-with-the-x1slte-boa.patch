@@ -1,4 +1,4 @@
-From bf79b7da12a63da71331c6ad2f0af2a64d423b47 Mon Sep 17 00:00:00 2001
+From 8f5a8529cf0f9bdddab92deb879a3bf250adaa41 Mon Sep 17 00:00:00 2001
 From: HubbleROM bot <noreply@anthropic.com>
 Date: Sat, 19 Dec 2026 20:01:51 +0000
 Subject: [PATCH] arm64: dts: exynos990: unify y2slte with the x1slte board
@@ -25,8 +25,13 @@ Two x1slte-only gates now include the y2slte, which has the same parts:
 - decon_core: the y2slte keeps 120 Hz HS like the x1slte (same S6E3HAB modes)
   instead of the 60 Hz bring-up fallback.
 
-Built: ./build.sh -m y2slte gives a 46809088-byte boot.img (BOOT is
-61865984).
+On f6bb099 the y2slte inherits the newer x1slte fixes (panel DDI flash
+over SPI, 120 Hz OSC/mAFPC, USB wakelock, brightness) through the shared
+dtsi and the regenerated y2slte.config.
+
+Built: ./build.sh -m y2slte gives a 47929344-byte boot.img (BOOT is
+61865984). make dtbs before/after: every other exynos990 DTB/DTBO is
+byte-identical (win2_eur_open_00.dtbo fails upstream either way).
 
 Not booted on hardware. The memory map and carve-outs are the x1slte
 ones; check them against the y2slte's /sys/firmware/fdt before booting.
@@ -39,13 +44,13 @@ Claude-Session: https://claude.ai/code/session_01Jkt9W574UsWRQEHaB1yRHB
  .../boot/dts/exynos/exynos990-x1slte.dts      | 463 +----------------
  .../boot/dts/exynos/exynos990-y2slte.dts      |  72 ++-
  .../exynos990-y2slte_eur_open_mainline.dtso   |  19 +
- arch/arm64/configs/y2slte.config              | 117 +++++
+ arch/arm64/configs/y2slte.config              | 132 +++++
  build.sh                                      |   2 +-
  build/dtconfigs/y2slte.cfg                    |  10 +-
  drivers/misc/exynos990-camera-ids.c           |   4 +-
  drivers/video/fbdev/exynos/dpu30/decon_core.c |   2 +
  scripts/sleepyhead/exynos990-devices.json     |   5 +-
- 11 files changed, 693 insertions(+), 477 deletions(-)
+ 11 files changed, 708 insertions(+), 477 deletions(-)
  create mode 100644 arch/arm64/boot/dts/exynos/exynos990-hubble-lte-common.dtsi
  create mode 100644 arch/arm64/boot/dts/samsung/exynos990-y2slte_eur_open_mainline.dtso
  create mode 100644 arch/arm64/configs/y2slte.config
@@ -1133,10 +1138,10 @@ index 000000000..cd877f72f
 +};
 diff --git a/arch/arm64/configs/y2slte.config b/arch/arm64/configs/y2slte.config
 new file mode 100644
-index 000000000..3c3a0a2de
+index 000000000..b54f918d3
 --- /dev/null
 +++ b/arch/arm64/configs/y2slte.config
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,132 @@
 +# Configuration specific to y2slte (unified with x1slte; same board options).
 +CONFIG_LOCALVERSION="-y2slte"
 +CONFIG_EXYNOS990_BOOT_TRACE=y
@@ -1246,7 +1251,7 @@ index 000000000..3c3a0a2de
 +# shortcut: camera HAL needs sensor IDs in sysfs or it crashes (apexd revert + reboot)
 +CONFIG_EXYNOS990_CAMERA_SENSOR_IDS=y
 +
-+# S20 touch: SEC_TS Y79A from the 5.15 port
++# S20/S20+ touch: SEC_TS Y79A from the 5.15 port
 +CONFIG_TOUCHSCREEN_SEC_TS_Y79A=y
 +CONFIG_INPUT_TOUCHSCREEN_TCLMV2=y
 +CONFIG_MFD_SEC_I2C=y
@@ -1254,6 +1259,21 @@ index 000000000..3c3a0a2de
 +
 +# battery/charger/USB NTCs: the zip loads no modules
 +CONFIG_GENERIC_ADC_THERMAL=y
++
++# S20/S20+ panel: factory gamma/AOR per refresh rate from the DDI flash (SPI), as
++# stock; the LUT-generated 120HS tables overdrive the panel
++CONFIG_SUPPORT_DDI_FLASH=y
++CONFIG_SUPPORT_POC_FLASH=y
++CONFIG_SUPPORT_POC_SPI=y
++CONFIG_SUPPORT_DIM_FLASH=y
++
++# S20/S20+ panel (OSC 96.5 MHz variant): the init sequence sends the oscillator
++# calibration (FFC, DDI OSC tune) only with DYNAMIC_FREQ; without it 120HS
++# shows grey blacks and washed-out colours
++CONFIG_DYNAMIC_FREQ=y
++# the init sequence loads the DDI pixel compensation (mAFPC), as the bootloader
++# does; without it a kernel re-init (screen on) leaves 120HS washed out
++CONFIG_SUPPORT_MAFPC=y
 diff --git a/build.sh b/build.sh
 index ad253ffeb..a7ff3c9a4 100755
 --- a/build.sh
