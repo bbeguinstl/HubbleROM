@@ -14,7 +14,7 @@ If your work is used here and is missing or wrongly credited, open an issue.
 | [ExtremeROM](https://github.com/ExtremeXT/ExtremeROM) / ExtremeKRNL | ExtremeXT | Exynos 990 platform support and kernel the base builds on |
 | [ArtisanROM](https://github.com/ArtisanROM/ArtisanROM) | Giulia (@Android-Artisan) and contributors | Studied as reference for the Exynos 990 platform (One UI 8.5) |
 | [HyOS990](https://github.com/At30c/HyOS990) | At30c and contributors | Studied as reference: Android 17 kernel requirements on the S20+, Qualcomm-to-Exynos porting notes |
-| [GMKERNEL](https://github.com/edugrepo1-jpg/GMKERNEL) (`exynos990-mainline-7`) | edugrepo1-jpg, on mainline Linux and the Exynos 990 mainline work it builds on | Reviewed as a future kernel (Linux 7.2); not shipped yet, see docs/KERNEL.md |
+| [GMKERNEL](https://github.com/edugrepo1-jpg/GMKERNEL) (`exynos990-mainline-7`) | edugrepo1-jpg (Edu; repository, r8s) and miguelbarretoo (Miguel; x1slte bring-up on One UI, which the y2slte support builds on), on mainline Linux and the Exynos 990 mainline work it builds on | Reviewed as a future kernel (Linux 7.2); not shipped yet, see docs/KERNEL.md |
 
 ## Tools pulled by the build system (via base/)
 

@@ -25,6 +25,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 - Hubble Settings / About phone branding: `overlay/unica/mods/zz_hubble_settings`, see
   [docs/BRANDING.md](docs/BRANDING.md), and the setup wizard welcome text
   (`zz_hubble_setupwizard`). Owner's art is in place. Both untested on the real APKs.
+- GMKERNEL people: Edu (edugrepo1-jpg) owns the repository and works on the r8s; Miguel
+  (miguelbarretoo) did the x1slte bring-up that the y2slte support follows.
 - GMKERNEL changes go to edugrepo1-jpg/GMKERNEL `exynos990-mainline-7`. Until the Claude GitHub
   App is installed there, they go through the owner's temporary fork bbeguinstl/GMKERNEL-y2slte
   (same branch name) and a pull request; the fork is deleted afterwards. Commits: author the
