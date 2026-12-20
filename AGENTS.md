@@ -37,6 +37,11 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   App is installed there, they go through the owner's temporary fork bbeguinstl/GMKERNEL-y2slte
   (same branch name) and a pull request; the fork is deleted afterwards. Commits: author the
   owner, Claude as co-author.
+- Devices: y2slte (owner) is the main one. **z3s is maintained by Pincula and his own AI
+  assistant** (owner's decision, 2026-12-20): this side only keeps the z3s building
+  (`HUBBLE_TARGET=z3s`, base kernel) and easy to work on; device findings go in
+  `docs/devices/z3s.md`. If you are a device maintainer's assistant, read
+  [docs/DEVICES.md](docs/DEVICES.md) and stay inside your device's paths.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
 - Last updated: 2026-12-20.
 
@@ -77,6 +82,9 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `patches/base/` | patches applied to base files in `work/` |
 | `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates, branding |
 | `docs/PINCULA_PORT_REVIEW.md` | fixes from Pincula's z3s One UI 9.5 port worth porting (not ported yet) |
+| `docs/DEVICES.md` | devices, maintainers, where device changes go |
+| `docs/devices/<device>.md` | per-device notes kept by each maintainer (status, root causes) |
+| `overlay/target/<device>/` | per-device files over `base/target/<device>/` |
 | `docs/OTA.md` | OTA updates (base's FotaAgent updater pointed at HubbleROM releases) |
 | `tests/run.sh` | offline checks (XML, images, welcome.tsv, modules on mock APKs); run by CI |
 | `.github/workflows/checks.yml` | CI: `./hubble.sh check` on every push and PR |

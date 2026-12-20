@@ -81,9 +81,9 @@ As atualizações são assinadas com a chave própria da HubbleROM, criada uma v
 
 | Variável | Valores | Padrão |
 |---|---|---|
-| `HUBBLE_TARGET` | `y2slte` (outros S20 depois) | `y2slte` |
+| `HUBBLE_TARGET` | `y2slte`, `z3s` (mantido pelo Pincula); aparelhos e mantenedores em [docs/DEVICES.md](docs/DEVICES.md) | `y2slte` |
 | `HUBBLE_SOURCE` | `s26u` (One UI 9.5 beta), `base` (One UI 9 da base) | `s26u` |
-| `HUBBLE_KERNEL` | `gmkernel` (Linux 7.2; por enquanto só tela, touch, bateria, suspensão e DVFS funcionam), `base` (kernel da base, tudo funciona), `prebuilt`, `custom` ([docs/KERNEL.md](docs/KERNEL.md)) | `gmkernel` |
+| `HUBBLE_KERNEL` | `gmkernel` (Linux 7.2; por enquanto só tela, touch, bateria, suspensão e DVFS funcionam), `base` (kernel da base, tudo funciona), `prebuilt`, `custom` ([docs/KERNEL.md](docs/KERNEL.md)) | `gmkernel` no y2slte, `base` nos outros |
 | `HUBBLE_DEBLOAT` | `light` (lista da base), `full` (+ `hubble/debloat/full.list`) | `light` |
 | `HUBBLE_ABOUT_DEVICE` | `source` ("Sobre o telefone" mostra Galaxy S26 Ultra / SM-S948B), `real` (Galaxy S20+ / SM-G985F); ver docs/BRANDING.md | `source` |
 

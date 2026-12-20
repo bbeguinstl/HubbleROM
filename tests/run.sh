@@ -117,6 +117,9 @@ check "ota: manifest points at HubbleROM releases" \
     grep -q 'SET_PROP system ro.unica.ota.manifest https://github.com/bbeguinstl/HubbleROM/releases/latest/download/ota-y2s.json' "$TMP/ota.log"
 run_module "$OM" "$TMP/ota-off.log" TARGET_CODENAME=y2s HUBBLE_OTA_MANIFEST_URL= || true
 check "ota: empty URL disables checks" grep -q 'manifest: (disabled)' "$TMP/ota-off.log"
+run_module "$OM" "$TMP/ota-z3s.log" TARGET_CODENAME=z3s HUBBLE_OTA_REPO=someone/fork || true
+check "ota: manifest follows the device and HUBBLE_OTA_REPO" \
+    grep -q 'ro.unica.ota.manifest https://github.com/someone/fork/releases/latest/download/ota-z3s.json' "$TMP/ota-z3s.log"
 check "ota: test key warned without a ROM key" grep -q 'no OTA key' "$TMP/ota.log"
 check "ota: otacerts untouched without a ROM key" test ! -e "$TMP/work/system/system/etc/security/otacerts.zip"
 
@@ -146,6 +149,17 @@ if command -v openssl > /dev/null 2>&1; then
 else
     echo "skip ota key tests (no openssl)"
 fi
+
+# ------------------------------------------------------------------ devices --
+
+st() { env -u HUBBLE_KERNEL -u HUBBLE_TARGET "$@" "$ROOT/hubble.sh" status 2> /dev/null | sed -n 's/^kernel: *//p'; }
+check "devices: y2slte defaults to gmkernel" test "$(st HUBBLE_TARGET=y2slte)" = gmkernel
+check "devices: z3s defaults to the base kernel" test "$(st HUBBLE_TARGET=z3s)" = base
+check "devices: HUBBLE_KERNEL still overrides" test "$(st HUBBLE_TARGET=z3s HUBBLE_KERNEL=prebuilt)" = prebuilt
+check "devices: z3s installer hook" grep -q 'hubble/installer/apply.sh' "$ROOT/overlay/target/z3s/installer/customize.sh"
+for d in y2slte z3s; do
+    check "devices: docs/devices/$d.md listed in DEVICES.md" grep -q "devices/$d.md" "$ROOT/docs/DEVICES.md"
+done
 
 # ------------------------------------------------------- zz_hubble_settings --
 

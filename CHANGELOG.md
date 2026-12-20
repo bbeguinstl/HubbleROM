@@ -43,4 +43,8 @@
 - OTA signing key: `./hubble.sh ota key` creates it outside the repository; `prepare` copies
   it into `work/`, base patch 0003 signs the zips with it and `zz_hubble_ota` puts its
   certificate in `otacerts.zip`. `ota prepare|upload` refuse the test key; `doctor` warns.
+- Devices: `docs/DEVICES.md` (maintainers, where device changes go) and `docs/devices/`
+  notes; z3s maintained by Pincula. `HUBBLE_KERNEL` defaults to `gmkernel` only on the
+  y2slte (`base` elsewhere), the OTA manifest follows the device codename and
+  `HUBBLE_OTA_REPO`, the installer options cover the z3s, `doctor` checks the target.
 - Not built or booted yet.

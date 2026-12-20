@@ -9,7 +9,7 @@
 
 source "$SRC_DIR/hubble/lib.sh" || return 1
 
-HUBBLE_OTA_URL="${HUBBLE_OTA_MANIFEST_URL-https://github.com/bbeguinstl/HubbleROM/releases/latest/download/ota-$TARGET_CODENAME.json}"
+HUBBLE_OTA_URL="${HUBBLE_OTA_MANIFEST_URL-https://github.com/${HUBBLE_OTA_REPO:-bbeguinstl/HubbleROM}/releases/latest/download/ota-$TARGET_CODENAME.json}"
 SET_PROP "system" "ro.unica.ota.manifest" "$HUBBLE_OTA_URL"
 LOG "- HubbleROM update manifest: ${HUBBLE_OTA_URL:-(disabled)}"
 

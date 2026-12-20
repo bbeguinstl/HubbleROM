@@ -32,7 +32,10 @@ if [ -f "$LOCAL_ENV" ]; then
 fi
 HUBBLE_TARGET="${HUBBLE_TARGET:-y2slte}"
 HUBBLE_SOURCE="${HUBBLE_SOURCE:-s26u}"
-HUBBLE_KERNEL="${HUBBLE_KERNEL:-gmkernel}"
+# GMKERNEL only has a y2slte build so far; every other device keeps the base kernel.
+if [ -z "$HUBBLE_KERNEL" ]; then
+    if [ "$HUBBLE_TARGET" = "y2slte" ]; then HUBBLE_KERNEL=gmkernel; else HUBBLE_KERNEL=base; fi
+fi
 HUBBLE_DEBLOAT="${HUBBLE_DEBLOAT:-light}"
 HUBBLE_ABOUT_DEVICE="${HUBBLE_ABOUT_DEVICE:-source}"
 export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT HUBBLE_ABOUT_DEVICE
@@ -40,13 +43,10 @@ export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT HUBB
 export HUBBLE_ABOUT_NAME="${HUBBLE_ABOUT_NAME:-}" HUBBLE_ABOUT_MODEL="${HUBBLE_ABOUT_MODEL:-}"
 # Setup wizard welcome string names (zz_hubble_setupwizard); empty = find "Welcome!".
 export HUBBLE_SUW_WELCOME_KEYS="${HUBBLE_SUW_WELCOME_KEYS:-}"
-# OTA manifest the ROM updater reads (zz_hubble_ota); empty disables checks.
-HUBBLE_OTA_REPO="${HUBBLE_OTA_REPO:-bbeguinstl/HubbleROM}"
-if [ -z "${HUBBLE_OTA_MANIFEST_URL+set}" ]; then
-    export HUBBLE_OTA_MANIFEST_URL="https://github.com/$HUBBLE_OTA_REPO/releases/latest/download/ota-y2s.json"
-else
-    export HUBBLE_OTA_MANIFEST_URL
-fi
+# OTA (zz_hubble_ota): releases of HUBBLE_OTA_REPO, manifest ota-<TARGET_CODENAME>.json
+# per device. HUBBLE_OTA_MANIFEST_URL, when set, replaces the URL (empty disables checks).
+export HUBBLE_OTA_REPO="${HUBBLE_OTA_REPO:-bbeguinstl/HubbleROM}"
+[ -z "${HUBBLE_OTA_MANIFEST_URL+set}" ] || export HUBBLE_OTA_MANIFEST_URL
 # HubbleROM's OTA signing key (hubble_ota.pk8 + hubble_ota.x509.pem), made by
 # "./hubble.sh ota key". Kept outside the repository; never commit it.
 HUBBLE_OTA_KEY_DIR="${HUBBLE_OTA_KEY_DIR:-$HOME/.hubble/keys}"
@@ -128,6 +128,7 @@ Configuration (environment or hubble.local.env):
   HUBBLE_KERNEL   gmkernel | base | prebuilt | custom (now: $HUBBLE_KERNEL)
                   gmkernel = Linux 7.2 that boots One UI on the y2slte
                   (only display, touch, battery, suspend, DVFS work); base = base kernel
+                  default: gmkernel on y2slte, base on other devices
   HUBBLE_DEBLOAT  light (base list) | full       (now: $HUBBLE_DEBLOAT)
   HUBBLE_ABOUT_DEVICE  source | real  About phone shows the source device
                   or the real one                (now: $HUBBLE_ABOUT_DEVICE)
@@ -521,7 +522,12 @@ cmd_doctor()
             bad "S26 Ultra beta not imported; run: ./hubble.sh import-fw <beta zip> SM-S948B EUX"
         fi
     fi
-    echo "  info  the build downloads the S26+ (SM-S947B) and S20+ (SM-G985F) firmwares from Samsung"
+    if [ ! -d "$BASE_DIR/target/$HUBBLE_TARGET" ] && [ -f "$BASE_DIR/buildenv.sh" ]; then
+        bad "HUBBLE_TARGET=$HUBBLE_TARGET is not a device of the base (ls base/target)"
+    else
+        ok "device $HUBBLE_TARGET, kernel $HUBBLE_KERNEL (docs/DEVICES.md)"
+    fi
+    echo "  info  the build downloads the S26+ (SM-S947B) and the device's stock firmware from Samsung"
     echo "        the first time (~20 GB) unless they are already in out/odin/"
 
     echo
