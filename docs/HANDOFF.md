@@ -119,13 +119,25 @@ Plan (in order; tick and commit as you go):
 2. [ ] (paused for the modem; in progress: import + shim + glue done, compile fixes next) Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
    S20 board, with its S2MPU window, WLAN_EN/host-wake GPIOs and reserved memory from the
    stock y2slte DTS. Then hotspot (AP mode through the same driver).
-3. [ ] (NOW, first) Modem: give One UI's `cbd`/`rild` the Samsung cpif interface, either by porting stock
-   `cpif` on top of the dwc GEN4 root complex or by a cpif-compatible front end on
-   `s5123-cp`. Decide after reading both; document the decision.
-4. [ ] Build with `-k` (sKernelSU), upload to `kernel-builds`, update HubbleROM's pin, and
-   tell the owner exactly what to test (logs: `dmesg`, `logcat -b radio`, `ip link`).
-
-Nothing in this task is built or booted yet.
+3. [~] (NOW, first) Modem: stock `cpif` ported to 7.2 over the GEN4 host. **Builds**, not
+   booted. Saved as `hubble/kernel/gmkernel/wip/y2slte-modem-1-cpif-port.patch` (port + PCIe
+   host shim) and `y2slte-modem-2-dts.patch` (`exynos990-hubble-modem.dtsi`, included only by
+   the y2slte; `y2slte.config` turns cpif on and `S5123_CP` off). Rebuild recipe in
+   `wip/README.md`. What the port changed, and what is still a guess:
+   - `cpif/cpif_compat.h` (force-included): old timer/hrtimer/gpio/strncpy APIs,
+     `of_get_named_gpio()`, dcache maintenance, dbg_snapshot and ACPM stubs.
+   - rx has no GRO (`napi_get_current()` does not exist on mainline): correct, slower. To
+     fix, pass the polling napi down from the pktproc/legacy poll functions.
+   - `skb->priomark` -> `skb->mark` for the high-priority queue (One UI may not set it).
+   - Samsung PCIe host API (`include/linux/exynos-pci-{ctrl,noti}.h`) in
+     `pcie-exynos990-gen4.c`: poweron binds the GEN4 host on first call (sets `stage=2`,
+     `device_attach`), later calls `link_on`; poweroff `link_off`; set_outbound_atu returns
+     -EOPNOTSUPP; L1SS/CTO/affinity are no-ops. **If the link or the boot fails, start
+     here** (compare with `drivers/misc/s5123-cp.c`, which works on the r8s).
+   - pin config names/pulls translated from the stock dtsi; pcie_1 copied from the r8s.
+4. [ ] Owner tests the build (logs: `tools/collect-modem-logs.sh gmkernel`): look for
+   `cpif`/`s5100`/`s51xx`/`pcie` in dmesg, `/dev/umts_boot0`, `cbd` in logcat.
+5. [ ] Then Wi-Fi (item 2) and the hotspot.
 
 ## Owner's pending actions (not yours)
 
