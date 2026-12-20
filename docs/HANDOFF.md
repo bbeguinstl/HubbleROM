@@ -135,6 +135,16 @@ Plan (in order; tick and commit as you go):
      -EOPNOTSUPP; L1SS/CTO/affinity are no-ops. **If the link or the boot fails, start
      here** (compare with `drivers/misc/s5123-cp.c`, which works on the r8s).
    - pin config names/pulls translated from the stock dtsi; pcie_1 copied from the r8s.
+   - **Source of truth: our fork** https://github.com/bbeguinstl/GMKERNEL-y2slte, branch
+     `y2slte-modem` (Wi-Fi WIP: branch `y2slte-wifi`). Owner's rule: commit kernel work
+     there. The `wip/` patches in HubbleROM are a backup and may lag behind.
+   - **Audio bootloop warning (owner, 2026-12-20):** Miguel's vendor ABOX port bootloops
+     (x1slte: `abox_vdma_init()` -> hard lockup on CPU 3, README.sleepyhead.md b106; b107
+     boots without the 32 VDMA platform devices). The modem test build turns the ABOX off
+     in `y2slte.config` (commit "modem test build without the vendor ABOX (temporary)");
+     revert it once the VDMA probe is fixed. `abox.h` needed two fixes to build with it off.
+   - Test build uploaded: `kernel-builds` `gmkernel/y2slte/GMKERNEL-y2slte-dc21c6c-modem-test.zip`.
+     Baseline that booted on the y2slte (One UI): `65ad0e5-ramdiskfix`.
 4. [ ] Owner tests the build (logs: `tools/collect-modem-logs.sh gmkernel`): look for
    `cpif`/`s5100`/`s51xx`/`pcie` in dmesg, `/dev/umts_boot0`, `cbd` in logcat.
 5. [ ] Then Wi-Fi (item 2) and the hotspot.
