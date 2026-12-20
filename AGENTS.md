@@ -89,6 +89,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `hubble/setupwizard/` | setup wizard welcome translations |
 | `overlay/` | files placed over the base tree in `work/` |
 | `patches/base/` | patches applied to base files in `work/` |
+| `docs/HANDOFF.md` | ready prompt for another AI to continue the current task; update it with every step |
 | `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates, branding |
 | `docs/PINCULA_PORT_REVIEW.md` | fixes from Pincula's z3s One UI 9.5 port worth porting (not ported yet) |
 | `docs/DEVICES.md` | devices, maintainers, where device changes go |
