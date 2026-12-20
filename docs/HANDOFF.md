@@ -146,6 +146,26 @@ Plan (in order; tick and commit as you go):
      revert it once the VDMA probe is fixed. `abox.h` needed two fixes to build with it off.
    - Test build uploaded: `kernel-builds` `gmkernel/y2slte/GMKERNEL-y2slte-dc21c6c-modem-test.zip`.
      Baseline that booted on the y2slte (One UI): `65ad0e5-ramdiskfix`.
+   - **Test result (owner, 2026-12-20, build dc21c6c-modem-test): it BOOTS (One UI), but no
+     SIM/IMEI/data/Wi-Fi.** Kernel log: the reserved-mem hook and `cp_shmem_probe` work;
+     `cpif_probe` parses the DT and inits the modem control, then
+     `cpboot_spi_get_device: Can not get bus_num:16` -> `cpif: xxx` -> "probe with driver
+     cp_interface failed with error -12". Only AFTER that does `cpboot_spi_probe: bus_num:16`
+     run. So **cpif probes before its boot SPI device and gives up instead of deferring**:
+     no `/dev/umts_boot0`, so `cbd` (cpboot-daemon) dies in a loop (SIGKILL by init) and RILD
+     never connects ("Connect_RILD_Internal: Connection refused").
+     **Next fix (small, in our fork's `exynos990-mainline-7`):**
+     1. `drivers/soc/samsung/cpif/link_device.c` around line 3708 (`cpboot_spi_bus_num`):
+        when `cpboot_spi_get_device()` returns NULL, return `ERR_PTR(-EPROBE_DEFER)` from
+        `create_link_device()` and make `cpif_probe()` (modem_main.c) pass `-EPROBE_DEFER`
+        up instead of turning it into -ENOMEM; free/undo what it set up before (GPIO IRQs
+        registered by `s5100_init_modemctl_device`) or the retry will fail on busy IRQs.
+     2. `boot_device_spi.c`: add `static const struct spi_device_id cpboot_spi_id[] =
+        {{ "exynos-cp-spi" }, {}};` + `.id_table` (kernel warns "has no spi_device_id").
+     3. Rebuild `./build.sh -m y2slte -k -j 4`, upload to `kernel-builds`, owner tests.
+        Expect next: `/dev/umts_boot0`, cbd loading the CP image over SPI, then the GEN4 link
+        (`exynos_pcie_host_v1_poweron` shim). That is the next likely failure point.
+     Logs the owner sent stay private (they hold the IMEI); never commit them.
 4. [ ] Owner tests the build (logs: `tools/collect-modem-logs.sh gmkernel`): look for
    `cpif`/`s5100`/`s51xx`/`pcie` in dmesg, `/dev/umts_boot0`, `cbd` in logcat.
 5. [ ] Then Wi-Fi (item 2) and the hotspot.
