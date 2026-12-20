@@ -85,12 +85,30 @@ Wi-Fi findings (2026-12-20):
 Work in progress is saved in `hubble/kernel/gmkernel/wip/` (see its README for how to
 rebuild the GMKERNEL tree from it): `y2slte-wifi-bcmdhd.patch` = the bcmdhd port so far.
 
+**Owner's priority (2026-12-20): IMEI, SIM, mobile data and the hotspot first** ("é
+ultranecessário"). So the modem comes before Wi-Fi; the hotspot needs both.
+
+Modem decision: port stock `cpif` (drivers/soc/samsung/cpif, ~55 files) rather than extend
+`s5123-cp`, because One UI's closed `cbd`/`libsec-ril` expect its exact ABI
+(`/dev/umts_boot0` with IOCTL_POWER_ON / START_CP_BOOTLOADER / LOAD_CP_IMAGE /
+COMPLETE_NORMAL_BOOTUP..., `umts_ipc0/1`, `umts_rfs0`, `rmnet0..7`, PDN ioctls). cpif calls
+~20 functions of Samsung's PCIe host (`exynos_pcie_host_v1_poweron/poweroff`,
+`exynos_pcie_msi_init_ext`, `exynos_pcie_rc_set_outbound_atu`, `..._chk_link_status`,
+`..._l1ss_ctrl`, cpl-timeout helpers...): shim them over GMKERNEL's GEN4 host
+(`include/linux/pcie-exynos990-gen4.h`: `exynos990_gen4_link_on/off`) and its iMSI target, using
+`drivers/misc/s5123-cp.c` as the reference for how this hardware is driven on 7.2.
+`s5123-cp` must be off on One UI boards (both bind PCI 144d:a5a5).
+
+Logs from the owner: `tools/collect-modem-logs.sh stock|gmkernel` (HubbleROM) collects dmesg,
+logcat (all + radio), /dev nodes, net, ps, vendor init rc, pci, interrupts. Ask for them; they
+hold the IMEI, never commit them.
+
 Plan (in order; tick and commit as you go):
 1. [x] Root in builds: `-k` (sKernelSU) as GMKERNEL ships it.
-2. [ ] (in progress: import + shim + glue done, compile fixes next) Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
+2. [ ] (paused for the modem; in progress: import + shim + glue done, compile fixes next) Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
    S20 board, with its S2MPU window, WLAN_EN/host-wake GPIOs and reserved memory from the
    stock y2slte DTS. Then hotspot (AP mode through the same driver).
-3. [ ] Modem: give One UI's `cbd`/`rild` the Samsung cpif interface, either by porting stock
+3. [ ] (NOW, first) Modem: give One UI's `cbd`/`rild` the Samsung cpif interface, either by porting stock
    `cpif` on top of the dwc GEN4 root complex or by a cpif-compatible front end on
    `s5123-cp`. Decide after reading both; document the decision.
 4. [ ] Build with `-k` (sKernelSU), upload to `kernel-builds`, update HubbleROM's pin, and
