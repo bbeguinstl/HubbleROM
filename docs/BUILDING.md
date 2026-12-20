@@ -29,7 +29,7 @@ Then run `wsl --shutdown` in PowerShell and reopen Ubuntu. Clone into the Linux 
 ## 2. Packages
 
 ```bash
-sudo apt update && sudo apt install -y git rsync unzip zip p7zip-full python3 python-is-python3 wget attr ccache clang lld ffmpeg webp libbrotli-dev libbz2-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev protobuf-compiler build-essential g++-aarch64-linux-gnu gcc-aarch64-linux-gnu openjdk-17-jdk-headless cargo cpio xxd
+sudo apt update && sudo apt install -y git rsync unzip zip p7zip-full python3 python-is-python3 wget attr ccache clang lld ffmpeg webp libbrotli-dev libbz2-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev protobuf-compiler build-essential g++-aarch64-linux-gnu gcc-aarch64-linux-gnu openjdk-17-jdk-headless cargo cpio xxd shellcheck
 ```
 
 ```bash
@@ -73,13 +73,33 @@ downloads them from Samsung by itself.
 
 ## 5. Check, then build
 
+The short way: one command does steps 3 to 5 in order and stops at the first problem.
+
+```bash
+./hubble.sh all ~/Downloads/beta3ZZLCs948b.zip
+```
+
+1. `setup`, only if `base/` is empty.
+2. `check`: shellcheck and `tests/run.sh` (overlay XML, artwork, `welcome.tsv`, the Hubble
+   modules on mock APKs). A failure here is a bug in the repository, not on your PC.
+3. `doctor`: WSL2, RAM/swap, free disk, build tools, `base/`. It changes nothing.
+4. `import-fw`, skipped if the beta is already imported (`HUBBLE_REIMPORT=true` imports again).
+5. `build`.
+
+Leave the zip out once the beta is imported: `./hubble.sh all`. Run the same command again
+after fixing a FAIL; finished steps are quick the second time.
+
+The same steps one by one:
+
+```bash
+./hubble.sh check
+```
+
 ```bash
 ./hubble.sh doctor
 ```
 
-Checks WSL2, RAM/swap, free disk, the build tools, `base/` and the imported beta, and changes
-nothing. Fix every FAIL before building: the first build downloads ~20 GB and runs for hours.
-
+Fix every FAIL before building: the first build downloads ~20 GB and runs for hours.
 
 ```bash
 ./hubble.sh build

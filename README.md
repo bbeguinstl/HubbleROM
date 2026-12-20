@@ -58,15 +58,13 @@ cd ~/HubbleROM && ./hubble.sh setup
 ```
 
 ```bash
-./hubble.sh doctor
+./hubble.sh all
 ```
 
-`doctor` confere ferramentas, RAM, disco, a base e o firmware importado antes do build
-(não muda nada). Corrija todo FAIL antes de seguir.
-
-```bash
-./hubble.sh build
-```
+`all` faz tudo em ordem e para no primeiro problema: `check` (shellcheck e `tests/run.sh`,
+incluindo o `welcome.tsv`), `doctor` (ferramentas, RAM, disco, base, firmware) e `build`.
+Também aceita o zip do beta (`./hubble.sh all ~/Downloads/beta3ZZLCs948b.zip`) e importa
+se ainda não tiver importado.
 
 O zip sai em `out/HubbleROM_*.zip`, instalável no **TWRP** e no **OrangeFox**.
 Guia completo (dependências, WSL2, disco, RAM): [docs/BUILDING.md](docs/BUILDING.md).

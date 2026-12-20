@@ -20,7 +20,5 @@ jobs:
           persist-credentials: false
       - name: Install tools
         run: sudo apt-get update -qq && sudo apt-get install --no-install-recommends -y shellcheck python3-pil
-      - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck -x -S warning
-      - name: Module tests (mock APKs)
-        run: tests/run.sh
+      - name: shellcheck and module tests (same as ./hubble.sh check)
+        run: ./hubble.sh check
