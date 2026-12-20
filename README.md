@@ -19,7 +19,7 @@ because releases cannot be created from the build session.
 - `GMKERNEL-y2slte-dc21c6c-modem-test.zip`: **built, not booted.** Test of the S5123 modem
   (SIM, IMEI, calls, mobile data) for One UI: Samsung's stock `cpif` ported to 7.2 over the
   GEN4 PCIe host. Source: https://github.com/bbeguinstl/GMKERNEL-y2slte/tree/dc21c6c52
-  (branch `y2slte-modem`, on top of GMKERNEL `42aa76014`). Built 2026-12-20 with
+  (in branch `exynos990-mainline-7` of our fork, on top of GMKERNEL `42aa76014`). Built 2026-12-20 with
   `./build.sh -m y2slte -k -j 4` (sKernelSU). The vendor ABOX audio is **off** in this build
   (it bootloops the x1slte, README.sleepyhead.md b106), so there is **no sound**; a boot
   failure here points at the modem. Expected if it works: `/dev/umts_boot0`, `umts_ipc0`,
