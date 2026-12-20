@@ -84,20 +84,34 @@ board, since the stock 4.19 trees of the two differ only in a few values:
 - Two x1slte-only gates also take the y2slte: the camera sensor IDs (same stock IDs; without
   them the camera HAL crashes) and 120 Hz HS in `decon_core.c` (same S6E3HAB modes).
 
-Built: `./build.sh -m y2slte` gives a 47929344-byte `boot.img` (BOOT is 61865984). **Not booted.** The memory map and carve-outs are the
-x1slte ones. Checked against Samsung's own trees (2026-12-20): Samsung builds one outer DTB
-(`build/dtconfigs/exynos9830.cfg`, GMKERNEL `main` at `a9dc6ff`) for every Exynos 990 board
-except the r8s; the nine tables in the CI artifact of run 50122297509 have the same hash, and
-none of the x1s/y2s overlays touches `/reserved-memory` or `/memory`. The x1slte and y2slte
-board trees include the same modem file (`exynos9830-universal9830-cp-s5123-sipc.dtsi`) and add
-no reservation of their own. What is left is what the bootloader writes at boot (RAM size, 8 GB
-on both); before the first boot, confirm it with the y2slte's own device tree from TWRP:
+Built: `./build.sh -m y2slte` gives a 47929344-byte `boot.img` (BOOT is 61865984). The memory
+map and carve-outs are the x1slte ones. Checked against Samsung's own trees (2026-12-20):
+Samsung builds one outer DTB (`build/dtconfigs/exynos9830.cfg`, GMKERNEL `main` at `a9dc6ff`)
+for every Exynos 990 board except the r8s; the nine tables in the CI artifact of run
+50122297509 have the same hash, and none of the x1s/y2s overlays touches `/reserved-memory` or
+`/memory`. The x1slte and y2slte board trees include the same modem file
+(`exynos9830-universal9830-cp-s5123-sipc.dtsi`) and add no reservation of their own.
 
-```bash
-adb pull /sys/firmware/fdt y2slte.fdt && dtc -I dtb -O dts y2slte.fdt > y2slte-stock.dts
-```
+Checked against the phone (2026-12-20): the FDT that an SM-G985F bootloader (model string
+"Samsung Y2SLTE EUR OPEN 21") passed to the running kernel, from `/sys/firmware/fdt`. The copy
+was cut at 240 of 559 KiB, but `/memory` and `/reserved-memory` come first and are complete.
+- RAM: banks `0x80000000+0x3ab00000`, `0xc1200000+0x1ee00000`, `0xe1900000+0x1e700000` and
+  `0x880000000-0xa00000000` (7.875 GiB). GMKERNEL lists the same banks and stops at
+  `0x9fec00000`, where the bootloader puts `el2_earlymem` (20 MiB).
+- Every fixed reservation of the phone (bootloader-added `kaslr`, `el2_code`, `el2_earlymem`;
+  el3mon, s2mpu, seclog, modem x3, msi x2, abox, camera, teegris and every debug-snapshot area)
+  lies inside a GMKERNEL reservation. GMKERNEL reserves a few more (simple-framebuffer,
+  `debug-next`), which only costs RAM. The phone's remaining nodes are dynamic ION/CMA pools of
+  the Samsung kernel, not firmware carve-outs.
 
-A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; built, not booted)
+So the memory map is not a reason for a failed boot.
+
+First boot attempt (2026-12-20, `65ad0e5`, on a HyperOS 4 port, not One UI): bootloop. Not
+diagnosed yet; the ROM's userspace was never a target of this kernel, so this says little about
+the kernel. Before restoring, pull `/sys/fs/pstore` from TWRP (GMKERNEL keeps a 16 KiB dmesg
+record at `0xeb308000`, inside the stock pstore area; the recovery kernel may not parse it).
+
+A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; bootloops on HyperOS 4, see above)
 is on the `kernel-builds` branch: `gmkernel/y2slte/GMKERNEL-y2slte-65ad0e5.zip`, with hashes.
 Releases cannot be created from the build session, so the branch stands in for one.
 
