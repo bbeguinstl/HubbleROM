@@ -1,0 +1,979 @@
+From 4e3aa7a18a1ca9741cdb360b33e3eab99caa40de Mon Sep 17 00:00:00 2001
+From: bbeguinstl <263244280+bbeguinstl@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 18:59:01 +0000
+Subject: [PATCH] net: wireless: bcmdhd_101_16: port to this tree for the S20's
+ BCM4375 (WIP)
+
+Does not build yet. So far:
+- Kconfig/Makefile hooked under WLAN_VENDOR_BROADCOM; ccflags-y instead of
+  the removed EXTRA_CFLAGS; no -Werror; Exynos 990 = stock SOC_EXYNOS9830.
+- dhd_exynos_pcie_shim.c + hubble/include: the 6 calls bcmdhd makes into
+  Samsung's PCIe host, over the dwc GEN2 root complex (link kept up by the
+  host with WLAN_EN as its vpcie-supply, like the S20 FE's Wi-Fi).
+- dhd_custom_exynos.c rewritten: host wake from host-wake-gpios (gpiod), no
+  WLAN_EN control, no Samsung sysfs class.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Jkt9W574UsWRQEHaB1yRHB
+---
+ drivers/net/wireless/broadcom/Kconfig         |   1 +
+ drivers/net/wireless/broadcom/Makefile        |   3 +
+ .../wireless/broadcom/bcmdhd_101_16/Kconfig   |  80 ++---
+ .../wireless/broadcom/bcmdhd_101_16/Makefile  |  34 ++-
+ .../bcmdhd_101_16/dhd_custom_exynos.c         | 277 ++++--------------
+ .../bcmdhd_101_16/dhd_exynos_pcie_shim.c      |  84 ++++++
+ .../hubble/include/linux/exynos-pci-ctrl.h    |  22 ++
+ .../hubble/include/linux/exynos-pci-noti.h    |  47 +++
+ 8 files changed, 284 insertions(+), 264 deletions(-)
+ create mode 100644 drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_exynos_pcie_shim.c
+ create mode 100644 drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-ctrl.h
+ create mode 100644 drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-noti.h
+
+diff --git a/drivers/net/wireless/broadcom/Kconfig b/drivers/net/wireless/broadcom/Kconfig
+index f74333366..4ca990654 100644
+--- a/drivers/net/wireless/broadcom/Kconfig
++++ b/drivers/net/wireless/broadcom/Kconfig
+@@ -15,5 +15,6 @@ if WLAN_VENDOR_BROADCOM
+ source "drivers/net/wireless/broadcom/b43/Kconfig"
+ source "drivers/net/wireless/broadcom/b43legacy/Kconfig"
+ source "drivers/net/wireless/broadcom/brcm80211/Kconfig"
++source "drivers/net/wireless/broadcom/bcmdhd_101_16/Kconfig"
+ 
+ endif # WLAN_VENDOR_BROADCOM
+diff --git a/drivers/net/wireless/broadcom/Makefile b/drivers/net/wireless/broadcom/Makefile
+index 1a8384dae..903d6dfaf 100644
+--- a/drivers/net/wireless/broadcom/Makefile
++++ b/drivers/net/wireless/broadcom/Makefile
+@@ -4,3 +4,6 @@ obj-$(CONFIG_B43LEGACY)		+= b43legacy/
+ 
+ obj-$(CONFIG_BRCMFMAC)	+= brcm80211/
+ obj-$(CONFIG_BRCMSMAC)	+= brcm80211/
++
++# Samsung/Broadcom bcmdhd for the BCM4375 of the Galaxy S20 family (from the stock 4.19 kernel)
++obj-$(CONFIG_BCM4375)	+= bcmdhd_101_16/
+diff --git a/drivers/net/wireless/broadcom/bcmdhd_101_16/Kconfig b/drivers/net/wireless/broadcom/bcmdhd_101_16/Kconfig
+index c6be12736..9368335f5 100644
+--- a/drivers/net/wireless/broadcom/bcmdhd_101_16/Kconfig
++++ b/drivers/net/wireless/broadcom/bcmdhd_101_16/Kconfig
+@@ -20,127 +20,127 @@
+ #
+ config BROADCOM_WIFI
+ 	bool "Broadcom WiFi Driver"
+-	depends on WLAN && BCM_DHD_WLAN
++	depends on WLAN && WLAN_VENDOR_BROADCOM
+ 	default y
+-	---help---
++	help
+ 	  This is a configuration for Broadcom WLAN driver.
+ 
+ config BCM4330
+ 	tristate "Broadcom 4330 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4330 chipset.
+ 
+ config BCM4343
+ 	tristate "Broadcom 4343 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4343 chipset.
+ 
+ config BCM4334
+ 	tristate "Broadcom 4334 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4334 chipset.
+ 
+ config BCM4335
+ 	tristate "Broadcom 4335 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4335 chipset.
+ 
+ config BCM4339
+ 	tristate "Broadcom 4339 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4339 chipset.
+ 
+ config BCM4354
+ 	tristate "Broadcom 4354 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4354 chipset.
+ 
+ config BCM43012
+ 	tristate "Broadcom 43012 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 43012 chipset.
+ 
+ config BCM43013
+ 	tristate "Broadcom 43013 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 43013 chipset.
+ 
+ config BCM4358
+ 	tristate "Broadcom 4358 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4358 chipset.
+ 
+ config BCM4359
+ 	tristate "Broadcom 4359 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4359 chipset.
+ 
+ config BCM4361
+ 	tristate "Broadcom 4361 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4361 chipset.
+ 
+ config BCM4375
+ 	tristate "Broadcom 4375 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4375 chipset.
+ 
+ config BCM4389
+ 	tristate "Broadcom 4389 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4389 chipset.
+ 
+ config BCM43241
+ 	tristate "Broadcom 43241 wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 43241 chipset.
+ 
+ config BCM43455
+         tristate "Broadcom 43455 wireless cards support"
+         depends on BROADCOM_WIFI
+-        ---help---
++        help
+           This module adds support for wireless adapters based on
+           Broadcom 43455 chipset.
+ 
+ config BCM4334W
+ 	tristate "Broadcom 4334W wireless cards support"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	  This module adds support for wireless adapters based on
+ 	  Broadcom 4334W chipset.
+ 
+ config BCM43454
+         tristate "Broadcom 43454 wireless cards support"
+         depends on BROADCOM_WIFI
+-        ---help---
++        help
+           This module adds support for wireless adapters based on
+           Broadcom 43454 chipset.
+ 
+@@ -148,41 +148,41 @@ config BCMDHD_FW_PATH
+ 	depends on BROADCOM_WIFI
+ 	string "Firmware path"
+ 	default "/etc/wifi/bcmdhd_sta.bin"
+-	---help---
++	help
+ 	  Path to the firmware file.
+ 
+ config BCMDHD_NVRAM_PATH
+ 	depends on BROADCOM_WIFI
+ 	string "NVRAM path"
+ 	default "/etc/wifi/nvram_net.txt"
+-	---help---
++	help
+ 	  Path to the nvram file.
+ 
+ config BROADCOM_WIFI_RESERVED_MEM
+ 	bool "BROADCOM Reserved memory for wifi device"
+ 	depends on BROADCOM_WIFI
+ 	default y
+-	---help---
++	help
+ 	  This is a configuration for Broadcom WLAN driver.
+ 
+ config WIFI_BROADCOM_COB
+         bool "BROADCOM WIFI COB"
+         depends on (BCM43455 || BCM4343 || BCM43454 || BCM43012 || BCM43013)
+-        ---help---
++        help
+           This is a configuration for Broadcom WIFI COB Type.
+ 
+ config BCM4335BT
+ 	bool "BROADCOM BTLOCK Enable"
+ 	depends on BCM4335
+ 	default y
+-	---help---
++	help
+ 	  This is a configuration for bt lock enable.
+ 
+ config WLAN_REGION_CODE
+ 	int "---Region codes for Broadcom WiFi Driver"
+ 	depends on BROADCOM_WIFI
+ 	default 100
+-	---help---
++	help
+ 		This is a region code for Broadcom Wi-Fi featured functions.
+ 		- 100 : EUR OPEN
+ 		- 101 : EUR ORG
+@@ -196,34 +196,34 @@ config WLAIBSS
+ 	bool "Advanced IBSS mode"
+ 	depends on (BCM4335 || BCM4339 || BCM4354 || BCM4358 || BCM4359 || BCM4361 || BCM4375 || BCM4389)
+ 	default y
+-	---help---
++	help
+ 	  This is a configuration for Oxygen Network.
+ 
+ config WL_RELMCAST
+ 	bool "Reliable Multicast Support"
+ 	depends on (BCM4335 || BCM4339 || BCM4354 || BCM4358 || BCM4359 || BCM4361 || BCM4375 || BCM4389)
+ 	default y
+-	---help---
++	help
+ 	  This is a configuration for RMC.
+ 
+ config WL_NAN
+ 	bool "NAN Feature"
+ 	depends on BROADCOM_WIFI
+ 	default n
+-	---help---
++	help
+ 	  This is a configuration for NAN Feature.
+ 
+ config BCMDHD_PCIE
+ 	bool "Enable PCIe I/F Support"
+ 	depends on (BCM4354 || BCM4358 || BCM4359 || BCM4361 || BCM4375 || BCM4389) && PCI
+ 	default y
+-	---help---
++	help
+ 	  Enable PCI Express I/F Support
+ 
+ config BCMDHD_PREALLOC_PKTIDMAP
+ 	bool "BROADCOM PCIE specific memory reserved for PKTIDMAP"
+ 	depends on BROADCOM_WIFI_RESERVED_MEM && BCMDHD_PCIE
+-	---help---
++	help
+ 	  Preallocated memory support for PCIE interface in Broadcom
+ 	  WLAN driver.
+ 
+@@ -231,67 +231,67 @@ config BCMDHD_PREALLOC_MEMDUMP
+ 	bool "BROADCOM PCIE specific memory reserved for MEMDUMP"
+ 	depends on BROADCOM_WIFI_RESERVED_MEM
+ 	default y
+-	---help---
++	help
+ 	  Preallocated memory support for dongle memory dump
+ 
+ config BCMDHD_OOB_HOST_WAKE
+ 	bool "Use the external WLAN_HOST_WAKE pin"
+ 	depends on BROADCOM_WIFI
+ 	default y
+-	---help---
++	help
+ 	  Use the external GPIO pin to wake up host
+ 
+ config SPLIT_ARGOS_SET
+ 	bool "Support argos table"
+ 	depends on BROADCOM_WIFI
+-	---help---
++	help
+ 	To support SPLIT_ARGOS_SET
+ 
+ config WLAN_TSQ_MULTIPLIER
+ 	bool "Enable TCP TSQ_MULTIPLIER"
+ 	depends on BROADCOM_WIFI
+ 	default n
+-	---help---
++	help
+ 	This is configuration for TCP TSQ_MULTIPLIER
+ 
+ config WLAN_VENDOR_DUMP_ENABLE
+ 	bool "Enable dump policy as Android Global DE Policy"
+ 	depends on BROADCOM_WIFI
+ 	default n
+-	---help---
++	help
+ 	Change WLAN Debug dump policy as Global DE policy
+ 
+ config BCMDHD_GET_OOB_STATE
+ 	bool "Support WLAN_HOST_WAKE pin level information"
+ 	depends on BCMDHD_OOB_HOST_WAKE
+ 	default y
+-	---help---
++	help
+ 	Support WLAN_HOST_WAKE pin level information
+ 
+ config WLAN_BCM4375_ADVANCED_FEATURES
+ 	bool "Support BCM4375 Advanced Feature"
+ 	depends on BCM4375
+ 	default n
+-	---help---
++	help
+ 	Support BCM4375 Advanced Feature
+ 
+ config WLAN_SOFTAP_HE_ENABLE
+ 	bool "Support BCM4375 SoftAP HE enable"
+ 	depends on BCM4375
+ 	default n
+-	---help---
++	help
+ 	Support BCM4375 SoftAP HE Feature
+ 
+ config WLAN_ANQP_RMAC_BACKPORTED
+ 	bool "Support backported kernel ANQP Random MAC Feature"
+ 	depends on BROADCOM_WIFI
+ 	default n
+-	---help---
++	help
+ 	Support backported kernel ANQP Random MAC Feature
+ 
+ config WLAN_MERLOT
+ 	bool "Merlot"
+ 	depends on BCM43013
+ 	default n
+-	---help---
++	help
+ 	Support Merlot
+diff --git a/drivers/net/wireless/broadcom/bcmdhd_101_16/Makefile b/drivers/net/wireless/broadcom/bcmdhd_101_16/Makefile
+index 327b2bd48..43b6748a3 100644
+--- a/drivers/net/wireless/broadcom/bcmdhd_101_16/Makefile
++++ b/drivers/net/wireless/broadcom/bcmdhd_101_16/Makefile
+@@ -1,3 +1,12 @@
++# HubbleROM/GMKERNEL: mainline Linux has no CONFIG_SOC_EXYNOS9830; the Galaxy S20 family is
++# Exynos 990 (9830), so take the stock 9830 settings when building for ARCH_EXYNOS.
++ifeq ($(CONFIG_ARCH_EXYNOS),y)
++CONFIG_SOC_EXYNOS9830 := y
++DHDCFLAGS += -DCONFIG_SOC_EXYNOS9830
++endif
++# Samsung's PCIe host API, provided by dhd_exynos_pcie_shim.c over the dwc root complex.
++ccflags-y += -I$(srctree)/$(src)/hubble/include
++
+ #
+ # Copyright (C) 2022, Broadcom.
+ #
+@@ -24,7 +33,7 @@
+ #####################
+ 
+ DHDCFLAGS += -DBCMUTILS_ERR_CODES -DUSE_NEW_RSPEC_DEFS
+-DHDCFLAGS += -Wall -Werror -Wstrict-prototypes -Dlinux -DLINUX -DBCMDRIVER      \
++DHDCFLAGS += -Wall -Wstrict-prototypes -Dlinux -DLINUX -DBCMDRIVER      \
+         -DBCMDONGLEHOST -DUNRELEASEDCHIP -DBCMDMA32 -DBCMFILEIMAGE      \
+         -DDHDTHREAD -DDHD_BCMEVENTS -DSHOW_EVENTS -DWLP2P      \
+         -DWIFI_ACT_FRAME -DARP_OFFLOAD_SUPPORT -DKEEP_ALIVE -DCSCAN     \
+@@ -1990,21 +1999,20 @@ endif
+ 
+ #EXTRA_LDFLAGS += --strip-debug
+ 
+-EXTRA_CFLAGS += $(DHDCFLAGS) -DDHD_DEBUG
+-EXTRA_CFLAGS += -DDHD_COMPILED=\"$(src)\"
++ccflags-y += $(DHDCFLAGS) -DDHD_DEBUG
++ccflags-y += -DDHD_COMPILED=\"$(src)\"
+ ifeq ($(objtree),.)
+ ifeq ($(srctree),.)
+-EXTRA_CFLAGS += -I$(src)/include/ -I$(src)/
++ccflags-y += -I$(src)/include/ -I$(src)/
+ else
+-EXTRA_CFLAGS += -I$(srctree)/$(src)/include/ -I$(srctree)/$(src)/
++ccflags-y += -I$(srctree)/$(src)/include/ -I$(srctree)/$(src)/
+ endif
+ else
+ # Jeston use absoulte objtree
+-EXTRA_CFLAGS += -I$(src)/include/ -I$(src)/
++ccflags-y += -I$(src)/include/ -I$(src)/
+ endif
+-EXTRA_CFLAGS += $(call cc-option, -Wunused-but-set-variable)
+-EXTRA_CFLAGS += $(call cc-option, -Wmaybe-uninitialized)
+-KBUILD_CFLAGS += -I$(LINUXDIR)/include -I$(CURDIR)
++ccflags-y += $(call cc-option, -Wunused-but-set-variable)
++ccflags-y += $(call cc-option, -Wmaybe-uninitialized)
+ 
+ DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o dhd_custom_sec.o \
+ 	dhd_linux.o dhd_linux_sched.o dhd_cfg80211.o dhd_linux_wq.o aiutils.o bcmevent.o \
+@@ -2020,7 +2028,7 @@ DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o dhd_custom_sec.o
+ _dhd_lx_mk_dir := $(dir $(lastword $(MAKEFILE_LIST)))
+ -include $(_dhd_lx_mk_dir)bcminternal-android.mk
+ 
+-EXTRA_CFLAGS += $(BCMINTERNAL_DFLAGS)
++ccflags-y += $(BCMINTERNAL_DFLAGS)
+ DHDOFILES += $(BCMINTERNAL_DHDOFILES)
+ 
+ ifeq ($(BUS_IFACE_SDIO),y)
+@@ -2043,6 +2051,12 @@ endif
+ 
+ DHDOFILES += $(DHD_ANDROID_OFILES)
+ 
++ifeq ($(CONFIG_ARCH_EXYNOS),y)
++DHDOFILES += dhd_exynos_pcie_shim.o
++ifeq ($(DRIVER_TYPE),y)
++DHDOFILES += dhd_custom_memprealloc.o dhd_custom_exynos.o
++endif
++endif
+ ifeq ($(DRIVER_TYPE),m)
+ DHDOFILES += dhd_custom_memprealloc.o
+ ifeq ($(CONFIG_ARCH_LAHAINA),y)
+diff --git a/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_custom_exynos.c b/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_custom_exynos.c
+index 8d0e6b608..b92b638e7 100644
+--- a/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_custom_exynos.c
++++ b/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_custom_exynos.c
+@@ -22,60 +22,28 @@
+  *
+  * $Id$
+  */
+-#include <linux/device.h>
+-#include <linux/gpio.h>
+-#include <linux/of_gpio.h>
++
++/*
++ * HubbleROM/GMKERNEL rewrite for mainline Linux 7.2 on the Galaxy S20 family:
++ * - WLAN_EN is the GEN2 root complex's vpcie-supply (a fixed regulator on gpb0-4), so the
++ *   BCM4375 is powered and enumerated at boot and this file never drives it;
++ * - the host-wake line (gpa0-7) comes from the "samsung,brcm-wlan" node as
++ *   host-wake-gpios and is the out-of-band interrupt;
++ * - no Samsung sysfs class (sec_device_create) on this kernel.
++ */
++
+ #include <linux/delay.h>
++#include <linux/err.h>
++#include <linux/gpio/consumer.h>
++#include <linux/init.h>
+ #include <linux/interrupt.h>
+-#include <linux/irq.h>
+-#include <linux/slab.h>
+-#include <linux/workqueue.h>
+-#include <linux/poll.h>
+-#include <linux/miscdevice.h>
+-#include <linux/sched.h>
+ #include <linux/module.h>
+-#include <linux/fs.h>
+-#include <linux/list.h>
+-#include <linux/io.h>
+-#include <linux/workqueue.h>
+-#include <linux/unistd.h>
+-#include <linux/bug.h>
+-#include <linux/skbuff.h>
+-#include <linux/init.h>
+-#include <linux/platform_device.h>
+-#include <linux/wlan_plat.h>
+-#if defined(CONFIG_SOC_EXYNOS8895) || defined(CONFIG_SOC_EXYNOS9810) || \
+-	defined(CONFIG_SOC_EXYNOS9820) || defined(CONFIG_SOC_EXYNOS9830) || \
+-	defined(CONFIG_SOC_EXYNOS2100) || defined(CONFIG_SOC_EXYNOS1000)
+-#include <linux/exynos-pci-ctrl.h>
+-#endif /* CONFIG_SOC_EXYNOS8895 || CONFIG_SOC_EXYNOS9810 ||
+-	* CONFIG_SOC_EXYNOS9820 || CONFIG_SOC_EXYNOS9830 ||
+-	* CONFIG_SOC_EXYNOS2100 || CONFIG_SOC_EXYNOS1000
+-	*/
++#include <linux/of.h>
++#include <linux/printk.h>
++#include <linux/ioport.h>
+ 
+-#if defined(CONFIG_64BIT)
+-#include <asm-generic/gpio.h>
+-#endif /* CONFIG_64BIT */
+-
+-#ifdef BCMDHD_MODULAR
+-#if IS_ENABLED(CONFIG_SEC_SYSFS)
+-#include <linux/sec_sysfs.h>
+-#endif /* CONFIG_SEC_SYSFS */
+-#if IS_ENABLED(CONFIG_DRV_SAMSUNG)
+-#include <linux/sec_class.h>
+-#endif /* CONFIG_SEC_SYSFS */
+-#else
+-#if defined(CONFIG_SEC_SYSFS)
+-#include <linux/sec_sysfs.h>
+-#elif defined(CONFIG_DRV_SAMSUNG)
+-#include <linux/sec_class.h>
+-#endif /* CONFIG_SEC_SYSFS */
+-#endif /* BCMDHD_MODULAR */
+-
+-#if defined(CONFIG_MACH_A7LTE) || defined(CONFIG_NOBLESSE) || \
+-	defined(CONFIG_WLAN_MERLOT)
+-#define PINCTL_DELAY 150
+-#endif /* CONFIG_MACH_A7LTE || CONFIG_NOBLESSE || CONFIG_WLAN_MERLOT */
++#include <linux/exynos-pci-ctrl.h>
++#include "dhd_linux.h"
+ 
+ #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
+ extern void dhd_exit_wlan_mem(void);
+@@ -83,71 +51,17 @@ extern int dhd_init_wlan_mem(void);
+ extern void *dhd_wlan_mem_prealloc(int section, unsigned long size);
+ #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
+ 
+-#define WIFI_TURNON_DELAY	200
+-static int wlan_pwr_on = -1;
+-
+ #ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
+-static int wlan_host_wake_irq = 0;
+-static unsigned int wlan_host_wake_up = -1;
++static struct gpio_desc *wlan_host_wake;
++static int wlan_host_wake_irq;
+ #endif /* CONFIG_BCMDHD_OOB_HOST_WAKE */
+ 
+-#if defined(CONFIG_MACH_A7LTE) || defined(CONFIG_NOBLESSE) || \
+-	defined(CONFIG_WLAN_MERLOT)
+-extern struct device *mmc_dev_for_wlan;
+-#endif /* CONFIG_MACH_A7LTE || CONFIG_NOBLESSE || CONFIG_WLAN_MERLOT */
+-
+-#ifdef CONFIG_BCMDHD_PCIE
+-extern int pcie_ch_num;
+-extern int exynos_pcie_pm_resume(int);
+-extern void exynos_pcie_pm_suspend(int);
+-#endif /* CONFIG_BCMDHD_PCIE */
+-
+-#if defined(CONFIG_SOC_EXYNOS7870) || defined(CONFIG_SOC_EXYNOS9110) || \
+-	defined(CONFIG_SOC_S5E5515)
+-extern struct mmc_host *wlan_mmc;
+-extern void mmc_ctrl_power(struct mmc_host *host, bool onoff);
+-#endif /* SOC_EXYNOS7870 || CONFIG_SOC_EXYNOS9110 || CONFIG_SOC_S5E5515 */
+-
+ static int
+ dhd_wlan_power(int onoff)
+ {
+-#if defined(CONFIG_MACH_A7LTE) || defined(CONFIG_NOBLESSE) || \
+-	defined(CONFIG_WLAN_MERLOT)
+-	struct pinctrl *pinctrl = NULL;
+-#endif /* CONFIG_MACH_A7LTE || ONFIG_NOBLESSE || CONFIG_WLAN_MERLOT */
+-
+-	printk(KERN_INFO"%s Enter: power %s\n", __FUNCTION__, onoff ? "on" : "off");
+-
+-#if defined(CONFIG_MACH_A7LTE) || defined(CONFIG_NOBLESSE) || \
+-	defined(CONFIG_WLAN_MERLOT)
+-	if (onoff) {
+-		pinctrl = devm_pinctrl_get_select(mmc_dev_for_wlan, "sdio_wifi_on");
+-		if (IS_ERR(pinctrl))
+-			printk(KERN_INFO "%s WLAN SDIO GPIO control error\n", __FUNCTION__);
+-		msleep(PINCTL_DELAY);
+-	}
+-#endif /* CONFIG_MACH_A7LTE || CONFIG_NOBLESSE || CONFIG_WLAN_MERLOT */
+-
+-	if (gpio_direction_output(wlan_pwr_on, onoff)) {
+-		printk(KERN_ERR "%s failed to control WLAN_REG_ON to %s\n",
+-			__FUNCTION__, onoff ? "HIGH" : "LOW");
+-		return -EIO;
+-	}
+-
+-#if defined(CONFIG_MACH_A7LTE) || defined(CONFIG_NOBLESSE) || \
+-	defined(CONFIG_WLAN_MERLOT)
+-	if (!onoff) {
+-		pinctrl = devm_pinctrl_get_select(mmc_dev_for_wlan, "sdio_wifi_off");
+-		if (IS_ERR(pinctrl))
+-			printk(KERN_INFO "%s WLAN SDIO GPIO control error\n", __FUNCTION__);
+-	}
+-#endif /* CONFIG_MACH_A7LTE || CONFIG_NOBLESSE || CONFIG_WLAN_MERLOT */
+-
+-#if defined(CONFIG_SOC_EXYNOS7870) || defined(CONFIG_SOC_EXYNOS9110) || \
+-	defined(CONFIG_SOC_S5E5515)
+-	if (wlan_mmc)
+-		mmc_ctrl_power(wlan_mmc, onoff);
+-#endif /* SOC_EXYNOS7870 || CONFIG_SOC_EXYNOS9110 || CONFIG_SOC_S5E5515 */
++	/* The root complex owns WLAN_EN; the chip stays powered. */
++	pr_info("%s: power %s (WLAN_EN stays with the PCIe host)\n",
++		__func__, onoff ? "on" : "off");
+ 	return 0;
+ }
+ 
+@@ -156,83 +70,10 @@ dhd_wlan_reset(int onoff)
+ {
+ 	return 0;
+ }
++
+ static int
+ dhd_wlan_set_carddetect(int val)
+ {
+-#ifdef CONFIG_BCMDHD_PCIE
+-	if (val) {
+-		exynos_pcie_pm_resume(pcie_ch_num);
+-	} else {
+-		exynos_pcie_pm_suspend(pcie_ch_num);
+-	}
+-#endif /* CONFIG_BCMDHD_PCIE */
+-
+-	return 0;
+-}
+-
+-int
+-dhd_wlan_init_gpio(void)
+-{
+-	const char *wlan_node = "samsung,brcm-wlan";
+-	struct device_node *root_node = NULL;
+-	struct device *wlan_dev;
+-
+-	wlan_dev = sec_device_create(NULL, "wlan");
+-
+-	root_node = of_find_compatible_node(NULL, NULL, wlan_node);
+-	if (!root_node) {
+-		WARN(1, "failed to get device node of bcm4354\n");
+-		return -ENODEV;
+-	}
+-
+-	/* ========== WLAN_PWR_EN ============ */
+-	wlan_pwr_on = of_get_gpio(root_node, 0);
+-	if (!gpio_is_valid(wlan_pwr_on)) {
+-		WARN(1, "Invalied gpio pin : %d\n", wlan_pwr_on);
+-		return -ENODEV;
+-	}
+-
+-	if (gpio_request(wlan_pwr_on, "WLAN_REG_ON")) {
+-		WARN(1, "fail to request gpio(WLAN_REG_ON)\n");
+-		return -ENODEV;
+-	}
+-#ifdef CONFIG_BCMDHD_PCIE
+-	gpio_direction_output(wlan_pwr_on, 1);
+-	msleep(WIFI_TURNON_DELAY);
+-#else
+-	gpio_direction_output(wlan_pwr_on, 0);
+-#endif /* CONFIG_BCMDHD_PCIE */
+-	gpio_export(wlan_pwr_on, 1);
+-	if (wlan_dev)
+-		gpio_export_link(wlan_dev, "WLAN_REG_ON", wlan_pwr_on);
+-
+-#ifdef CONFIG_BCMDHD_PCIE
+-	if (exynos_pcie_pm_resume(pcie_ch_num)) {
+-		WARN(1, "pcie link up failure\n");
+-		return -ENODEV;
+-	}
+-#endif /* CONFIG_BCMDHD_PCIE */
+-
+-#ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
+-	/* ========== WLAN_HOST_WAKE ============ */
+-	wlan_host_wake_up = of_get_gpio(root_node, 1);
+-	if (!gpio_is_valid(wlan_host_wake_up)) {
+-		WARN(1, "Invalied gpio pin : %d\n", wlan_host_wake_up);
+-		return -ENODEV;
+-	}
+-
+-	if (gpio_request(wlan_host_wake_up, "WLAN_HOST_WAKE")) {
+-		WARN(1, "fail to request gpio(WLAN_HOST_WAKE)\n");
+-		return -ENODEV;
+-	}
+-	gpio_direction_input(wlan_host_wake_up);
+-	gpio_export(wlan_host_wake_up, 1);
+-	if (wlan_dev)
+-		gpio_export_link(wlan_dev, "WLAN_HOST_WAKE", wlan_host_wake_up);
+-
+-	wlan_host_wake_irq = gpio_to_irq(wlan_host_wake_up);
+-#endif /* CONFIG_BCMDHD_OOB_HOST_WAKE */
+-
+ 	return 0;
+ }
+ 
+@@ -240,15 +81,14 @@ dhd_wlan_init_gpio(void)
+ int
+ dhd_get_wlan_oob_gpio(void)
+ {
+-	return gpio_is_valid(wlan_host_wake_up) ?
+-		gpio_get_value(wlan_host_wake_up) : -1;
++	return wlan_host_wake ? gpiod_get_value(wlan_host_wake) : -1;
+ }
+ EXPORT_SYMBOL(dhd_get_wlan_oob_gpio);
++
+ int
+ dhd_get_wlan_oob_gpio_number(void)
+ {
+-	return gpio_is_valid(wlan_host_wake_up) ?
+-		wlan_host_wake_up : -1;
++	return wlan_host_wake ? desc_to_gpio(wlan_host_wake) : -1;
+ }
+ EXPORT_SYMBOL(dhd_get_wlan_oob_gpio_number);
+ #endif /* CONFIG_BCMDHD_OOB_HOST_WAKE && CONFIG_BCMDHD_GET_OOB_STATE */
+@@ -279,30 +119,48 @@ EXPORT_SYMBOL(dhd_wlan_control);
+ int
+ dhd_wlan_init(void)
+ {
+-	int ret;
++	struct device_node *np;
++	int ret = 0;
+ 
+-	printk(KERN_INFO "%s: START.......\n", __FUNCTION__);
+-	ret = dhd_wlan_init_gpio();
+-	if (ret < 0) {
+-		printk(KERN_ERR "%s: failed to initiate GPIO, ret=%d\n",
+-			__FUNCTION__, ret);
+-		goto fail;
++	pr_info("%s: start\n", __func__);
++	np = of_find_compatible_node(NULL, NULL, "samsung,brcm-wlan");
++	if (!np) {
++		pr_err("%s: no samsung,brcm-wlan node\n", __func__);
++		return -ENODEV;
+ 	}
+ 
+ #ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
++	wlan_host_wake = fwnode_gpiod_get_index(of_fwnode_handle(np), "host-wake", 0,
++						GPIOD_IN, "WLAN_HOST_WAKE");
++	if (IS_ERR(wlan_host_wake)) {
++		ret = PTR_ERR(wlan_host_wake);
++		wlan_host_wake = NULL;
++		pr_err("%s: no host-wake-gpios (%d)\n", __func__, ret);
++		goto out;
++	}
++	wlan_host_wake_irq = gpiod_to_irq(wlan_host_wake);
++	if (wlan_host_wake_irq < 0) {
++		ret = wlan_host_wake_irq;
++		pr_err("%s: host wake has no IRQ (%d)\n", __func__, ret);
++		goto out;
++	}
+ 	dhd_wlan_resources.start = wlan_host_wake_irq;
+ 	dhd_wlan_resources.end = wlan_host_wake_irq;
+ #endif /* CONFIG_BCMDHD_OOB_HOST_WAKE */
+ 
++	if (exynos_pcie_pm_resume(0)) {
++		pr_err("%s: the BCM4375 is not on the PCIe bus\n", __func__);
++		ret = -ENODEV;
++		goto out;
++	}
++
+ #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
+ 	ret = dhd_init_wlan_mem();
+-	if (ret < 0) {
+-		printk(KERN_ERR "%s: failed to alloc reserved memory,"
+-			" ret=%d\n", __FUNCTION__, ret);
+-	}
++	if (ret < 0)
++		pr_err("%s: failed to alloc reserved memory (%d)\n", __func__, ret);
+ #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
+-
+-fail:
++out:
++	of_node_put(np);
+ 	return ret;
+ }
+ 
+@@ -310,26 +168,17 @@ int
+ dhd_wlan_deinit(void)
+ {
+ #ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
+-	gpio_free(wlan_host_wake_up);
++	if (wlan_host_wake)
++		gpiod_put(wlan_host_wake);
++	wlan_host_wake = NULL;
+ #endif /* CONFIG_BCMDHD_OOB_HOST_WAKE */
+-	gpio_free(wlan_pwr_on);
+-
+ #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
+ 	dhd_exit_wlan_mem();
+-#endif /*  CONFIG_BROADCOM_WIFI_RESERVED_MEM */
++#endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
+ 	return 0;
+ }
+ 
+ #ifndef BCMDHD_MODULAR
+-#if defined(CONFIG_MACH_UNIVERSAL7420) || defined(CONFIG_SOC_EXYNOS8890) || \
+-	defined(CONFIG_SOC_EXYNOS8895) || defined(CONFIG_SOC_EXYNOS9810) || \
+-	defined(CONFIG_SOC_EXYNOS9820) || defined(CONFIG_SOC_EXYNOS9830)
+-#if defined(CONFIG_DEFERRED_INITCALLS)
+-deferred_module_init(dhd_wlan_init);
+-#else
++/* After the PCIe root complexes have enumerated, before bcmdhd's late_initcall_sync. */
+ late_initcall(dhd_wlan_init);
+-#endif /* CONFIG_DEFERRED_INITCALLS */
+-#else
+-device_initcall(dhd_wlan_init);
+-#endif /* CONFIG Exynos PCIE Platforms */
+ #endif /* !BCMDHD_MODULAR */
+diff --git a/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_exynos_pcie_shim.c b/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_exynos_pcie_shim.c
+new file mode 100644
+index 000000000..c3880bce9
+--- /dev/null
++++ b/drivers/net/wireless/broadcom/bcmdhd_101_16/dhd_exynos_pcie_shim.c
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * HubbleROM/GMKERNEL: Samsung's Exynos PCIe host API that bcmdhd calls, over the mainline
++ * dwc root complex.
++ *
++ * The stock driver powers the Wi-Fi link up and down through Samsung's own PCIe host
++ * (exynos_pcie_pm_resume/suspend). Here the GEN2 root complex brings the link up at boot
++ * with WLAN_EN as its vpcie-supply, like GMKERNEL does for the S20 FE's Wi-Fi, so the
++ * BCM4375 is enumerated before bcmdhd loads and the link stays up: the power calls succeed
++ * without touching it. L1 substates are switched through the PCI core.
++ */
++#include <linux/export.h>
++#include <linux/pci.h>
++#include <linux/printk.h>
++#include <linux/exynos-pci-ctrl.h>
++#include <linux/exynos-pci-noti.h>
++
++#define BCM_PCI_VENDOR	0x14e4
++
++static struct exynos_pcie_register_event *dhd_shim_event;
++
++static struct pci_dev *dhd_shim_wifi_dev(void)
++{
++	return pci_get_device(BCM_PCI_VENDOR, PCI_ANY_ID, NULL);
++}
++
++int exynos_pcie_pm_resume(int ch_num)
++{
++	struct pci_dev *pdev = dhd_shim_wifi_dev();
++
++	if (!pdev) {
++		pr_err("bcmdhd-shim: no Broadcom device on PCIe channel %d\n", ch_num);
++		return -ENODEV;
++	}
++	pci_dev_put(pdev);
++	return 0;
++}
++EXPORT_SYMBOL(exynos_pcie_pm_resume);
++
++void exynos_pcie_pm_suspend(int ch_num)
++{
++	/* The link stays up: WLAN_EN belongs to the root complex. */
++}
++EXPORT_SYMBOL(exynos_pcie_pm_suspend);
++
++int exynos_pcie_l1ss_ctrl(int enable, int id)
++{
++	struct pci_dev *pdev;
++
++	if (!(id & PCIE_L1SS_CTRL_WIFI))
++		return 0;
++	pdev = dhd_shim_wifi_dev();
++	if (!pdev)
++		return -ENODEV;
++	if (enable)
++		pci_enable_link_state(pdev, PCIE_LINK_STATE_L1_1 | PCIE_LINK_STATE_L1_2);
++	else
++		pci_disable_link_state(pdev, PCIE_LINK_STATE_L1_1 | PCIE_LINK_STATE_L1_2);
++	pci_dev_put(pdev);
++	return 0;
++}
++EXPORT_SYMBOL(exynos_pcie_l1ss_ctrl);
++
++int exynos_pcie_register_event(struct exynos_pcie_register_event *reg)
++{
++	/* Kept for a later link-down hook (AER); no event is raised yet. */
++	dhd_shim_event = reg;
++	return 0;
++}
++EXPORT_SYMBOL(exynos_pcie_register_event);
++
++int exynos_pcie_deregister_event(struct exynos_pcie_register_event *reg)
++{
++	if (dhd_shim_event == reg)
++		dhd_shim_event = NULL;
++	return 0;
++}
++EXPORT_SYMBOL(exynos_pcie_deregister_event);
++
++void exynos_pcie_register_dump(int ch_num)
++{
++	pr_info("bcmdhd-shim: no register dump on the dwc host (channel %d)\n", ch_num);
++}
++EXPORT_SYMBOL(exynos_pcie_register_dump);
+diff --git a/drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-ctrl.h b/drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-ctrl.h
+new file mode 100644
+index 000000000..b26c5a6d7
+--- /dev/null
++++ b/drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-ctrl.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Samsung's Exynos PCIe control API (stock 4.19 include/linux/exynos-pci-ctrl.h), kept for
++ * bcmdhd. Implemented over the mainline dwc host by dhd_exynos_pcie_shim.c.
++ */
++#ifndef __EXYNOS_PCIE_CTRL_H
++#define __EXYNOS_PCIE_CTRL_H
++
++#define PCIE_L1SS_CTRL_ARGOS		(0x1 << 0)
++#define PCIE_L1SS_CTRL_BOOT		(0x1 << 1)
++#define PCIE_L1SS_CTRL_CAMERA		(0x1 << 2)
++#define PCIE_L1SS_CTRL_MODEM_IF		(0x1 << 3)
++#define PCIE_L1SS_CTRL_WIFI		(0x1 << 4)
++#define PCIE_L1SS_CTRL_MST		(0x1 << 5)
++#define PCIE_L1SS_CTRL_TEST		(0x1 << 31)
++
++int exynos_pcie_l1ss_ctrl(int enable, int id);
++int exynos_pcie_pm_resume(int ch_num);
++void exynos_pcie_pm_suspend(int ch_num);
++void exynos_pcie_register_dump(int ch_num);
++
++#endif
+diff --git a/drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-noti.h b/drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-noti.h
+new file mode 100644
+index 000000000..b99148cd6
+--- /dev/null
++++ b/drivers/net/wireless/broadcom/bcmdhd_101_16/hubble/include/linux/exynos-pci-noti.h
+@@ -0,0 +1,47 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Types of Samsung's Exynos PCIe event API (stock 4.19 include/linux/exynos-pci-noti.h),
++ * kept for bcmdhd. On this kernel the events come from dhd_exynos_pcie_shim.c.
++ */
++#ifndef __PCI_NOTI_H
++#define __PCI_NOTI_H
++
++#include <linux/completion.h>
++#include <linux/types.h>
++
++enum exynos_pcie_event {
++	EXYNOS_PCIE_EVENT_INVALID = 0,
++	EXYNOS_PCIE_EVENT_LINKDOWN = 0x1,
++	EXYNOS_PCIE_EVENT_LINKUP = 0x2,
++	EXYNOS_PCIE_EVENT_WAKEUP = 0x4,
++	EXYNOS_PCIE_EVENT_WAKE_RECOVERY = 0x8,
++	EXYNOS_PCIE_EVENT_NO_ACCESS = 0x10,
++	EXYNOS_PCIE_EVENT_CPL_TIMEOUT = 0x20,
++};
++
++enum exynos_pcie_trigger {
++	EXYNOS_PCIE_TRIGGER_CALLBACK,
++	EXYNOS_PCIE_TRIGGER_COMPLETION,
++};
++
++struct exynos_pcie_notify {
++	enum exynos_pcie_event event;
++	void *user;
++	void *data;
++	u32 options;
++};
++
++struct exynos_pcie_register_event {
++	u32 events;
++	void *user;
++	enum exynos_pcie_trigger mode;
++	void (*callback)(struct exynos_pcie_notify *notify);
++	struct exynos_pcie_notify notify;
++	struct completion *completion;
++	u32 options;
++};
++
++int exynos_pcie_register_event(struct exynos_pcie_register_event *reg);
++int exynos_pcie_deregister_event(struct exynos_pcie_register_event *reg);
++
++#endif
+-- 
+2.43.0
+

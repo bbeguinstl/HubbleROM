@@ -82,9 +82,12 @@ Wi-Fi findings (2026-12-20):
   glue, keep host wake (gpa0-7) as the OOB interrupt. Then fix the 4.19→7.2 API changes
   (cfg80211 above all).
 
+Work in progress is saved in `hubble/kernel/gmkernel/wip/` (see its README for how to
+rebuild the GMKERNEL tree from it): `y2slte-wifi-bcmdhd.patch` = the bcmdhd port so far.
+
 Plan (in order; tick and commit as you go):
 1. [x] Root in builds: `-k` (sKernelSU) as GMKERNEL ships it.
-2. [ ] Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
+2. [ ] (in progress: import + shim + glue done, compile fixes next) Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
    S20 board, with its S2MPU window, WLAN_EN/host-wake GPIOs and reserved memory from the
    stock y2slte DTS. Then hotspot (AP mode through the same driver).
 3. [ ] Modem: give One UI's `cbd`/`rild` the Samsung cpif interface, either by porting stock
