@@ -4,3 +4,6 @@
 28a776655ee276d6f19d048acae9acf9230112a3769fa0c1fc1a73504defa98e  GMKERNEL-y2slte-65ad0e5-ramdiskfix.zip
 c0b79c21c5d30038347319a8304177e9c8708a622d4300491e363f44985d1dea  boot.img (inside the ramdiskfix zip)
 7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the ramdiskfix zip)
+d448a2e785a19cfd32146c23ce3dee882ed2ea535d6592669364284bcae0630a  GMKERNEL-y2slte-dc21c6c-modem-test.zip
+38a3b2558d9bcc156bfca9b81bef1ab6b2dc96721b26efea14b853439d83a04a  boot.img (inside the modem-test zip)
+7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the modem-test zip)
