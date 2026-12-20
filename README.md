@@ -34,3 +34,18 @@ match (docs/KERNEL.md on the ROM branch). Make a TWRP backup
 of Boot and DTBO before flashing, to go back if it does not boot.
 
 Hashes: `gmkernel/y2slte/SHA256SUMS`.
+
+## GMKERNEL z3s (Galaxy S20 Ultra, SM-G988B)
+
+| | |
+|---|---|
+| File | `gmkernel/z3s/GMKERNEL-z3s-4ed9464.zip` (TWRP/OrangeFox) |
+| Kernel | Linux 7.2.15-z3s, GMKERNEL by edugrepo1-jpg and contributors (x1slte work by miguelbarretoo) |
+| Source | https://github.com/bbeguinstl/GMKERNEL-y2slte/tree/4ed94641ceacaebd488668260595d6a4bd46387c (branch `exynos990-mainline-7`, pending a pull request to edugrepo1-jpg/GMKERNEL), GPL-2.0 |
+| Built | 2026-12-20, `./build.sh -m z3s -j 4`, Ubuntu 24.04, aarch64-linux-gnu-gcc 13.3.0 |
+| Status | **Never booted.** The z3s on the shared S20 board with its own panel, touch, battery and camera values and every x1slte fix. Uses only 8 GB of RAM (shared S20 memory map). For One UI (Samsung vendor). Not for HyperOS/AOSP. |
+
+The zip writes `boot` and `dtbo`, only on SM-G988B (it checks the bootloader identity), backs up
+both partitions first and puts them back if a write fails to verify. Whoever tests it first:
+back up boot and dtbo, and if it bootloops, collect `/sys/fs/pstore/` from TWRP.
+
