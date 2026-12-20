@@ -82,6 +82,32 @@ cp "$ROOT/hubble/lib.sh" "$TMP/src/hubble/"
 cp "$tsv" "$TMP/src/hubble/setupwizard/"
 printf 'HUBBLE_SOURCE_NAME="Galaxy S26 Ultra"\nHUBBLE_SOURCE_MODEL=SM-S948B\n' > "$TMP/src/hubble/sources/select.sh"
 
+# --------------------------------------------------------- zz_hubble_kernel --
+
+K="$TMP/gmk"; mkdir -p "$K/files/y2slte"
+printf 'BOOT' > "$K/files/y2slte/boot.img"; printf 'DTBO' > "$K/files/y2slte/dtbo.img"
+(cd "$K" && zip -q -r "$TMP/gmk.zip" files)
+gmk_sha=$(sha256sum "$TMP/gmk.zip" | cut -d ' ' -f 1)
+KM="$ROOT/overlay/platform/exynos990/patches/zz_hubble_kernel"
+gmk_env=(OUT_DIR="$TMP/out" HUBBLE_KERNEL=gmkernel HUBBLE_TARGET=y2slte TARGET_CODENAME=y2s
+    HUBBLE_GMKERNEL_URL="file://$TMP/gmk.zip" HUBBLE_GMKERNEL_SHA256="$gmk_sha")
+for pass_no in 1 2; do
+    log="$TMP/kernel$pass_no.log"
+    if run_module "$KM" "$log" "${gmk_env[@]}" && ! grep -q ABORT "$log"; then
+        pass "zz_hubble_kernel gmkernel run $pass_no"
+    else
+        fail "zz_hubble_kernel gmkernel run $pass_no"; sed 's/^/     /' "$log"
+    fi
+done
+check "kernel: boot.img shipped" grep -qx BOOT "$TMP/work/kernel/boot.img"
+check "kernel: dtbo shipped as dtbo_lte.img only" \
+    bash -c "grep -qx DTBO '$TMP/work/kernel/dtbo_lte.img' && [ ! -e '$TMP/work/kernel/dtbo.img' ]"
+check "kernel: cached zip not downloaded again" bash -c "! grep -q Downloading '$TMP/kernel2.log'"
+run_module "$KM" "$TMP/kernel-bad.log" "${gmk_env[@]}" HUBBLE_GMKERNEL_SHA256=0000 || true
+check "kernel: wrong SHA-256 aborts" grep -q 'SHA-256 mismatch' "$TMP/kernel-bad.log"
+run_module "$KM" "$TMP/kernel-5g.log" "${gmk_env[@]}" HUBBLE_TARGET=y2s || true
+check "kernel: gmkernel refuses other targets" grep -q 'only has a y2slte build' "$TMP/kernel-5g.log"
+
 # ------------------------------------------------------- zz_hubble_settings --
 
 S="$TMP/apk/system/priv-app/SecSettings/SecSettings.apk"
