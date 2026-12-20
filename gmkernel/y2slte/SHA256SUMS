@@ -7,6 +7,3 @@ c0b79c21c5d30038347319a8304177e9c8708a622d4300491e363f44985d1dea  boot.img (insi
 d448a2e785a19cfd32146c23ce3dee882ed2ea535d6592669364284bcae0630a  GMKERNEL-y2slte-dc21c6c-modem-test.zip
 38a3b2558d9bcc156bfca9b81bef1ab6b2dc96721b26efea14b853439d83a04a  boot.img (inside the modem-test zip)
 7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the modem-test zip)
-9ab0d444e71c81a4739ad7557c2d99a6b165d35a07afa3805ac7e3bf46881726  GMKERNEL-y2slte-4c8a771-modem-spi-defer.zip
-ca449a1ba8219800074edbe543d02c912e827740f0e29a0e3b334673e991c4ed  boot.img (inside the modem-spi-defer zip)
-7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the modem-spi-defer zip)
