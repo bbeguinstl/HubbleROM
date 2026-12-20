@@ -1,3 +1,6 @@
 17677d9411bc2c8b78143aeaeeee90114e1b734e41cc577eb4cd15e54c8a2b3f  GMKERNEL-y2slte-65ad0e5.zip
 2ccef4ab5ce34123430af0d6a522b3bbd9b301b93a4599477d5ac30cdac24507  boot.img (inside the zip)
 7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the zip)
+28a776655ee276d6f19d048acae9acf9230112a3769fa0c1fc1a73504defa98e  GMKERNEL-y2slte-65ad0e5-ramdiskfix.zip
+c0b79c21c5d30038347319a8304177e9c8708a622d4300491e363f44985d1dea  boot.img (inside the ramdiskfix zip)
+7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the ramdiskfix zip)
