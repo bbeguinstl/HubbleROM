@@ -37,7 +37,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   App is installed there, they go through the owner's temporary fork bbeguinstl/GMKERNEL-y2slte
   (same branch name) and a pull request; the fork is deleted afterwards. Commits: author the
   owner, Claude as co-author.
-- Devices: y2slte (owner) is the main one. **z3s is maintained by Pincula and his own AI
+- Devices: y2slte (owner) is the main one. **z3s is maintained by Pincula (@PinculaS20) and his own AI
   assistant** (owner's decision, 2026-12-20): this side only keeps the z3s building
   (`HUBBLE_TARGET=z3s`, base kernel) and easy to work on; device findings go in
   `docs/devices/z3s.md`. If you are a device maintainer's assistant, read

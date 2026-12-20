@@ -36,6 +36,8 @@ build reads it from the user's own downloads.
 
 ## HubbleROM
 
-- Project owner: bbeguinstl
+- Project owner: bbeguinstl (y2slte maintainer)
+- z3s maintainer: Pincula ([@PinculaS20](https://github.com/PinculaS20)), who ported One UI 9.5
+  to the z3s first ([z3s-oneui-port](https://github.com/PinculaS20/z3s-oneui-port))
 - Build overlay, source profiles, QSSI-to-ESSI bridge, kernel slot and installer options:
   HubbleROM contributors

@@ -6,8 +6,8 @@ and `hubble/`; each device has its own maintainer and its own notes file.
 
 | Device | `HUBBLE_TARGET` | Codename | Maintainer | Kernel default | Status | Notes |
 |---|---|---|---|---|---|---|
-| Galaxy S20+ 4G (SM-G985F) | `y2slte` | `y2s` | bbeguinstl | `gmkernel` (7.2) | not built yet | [devices/y2slte.md](devices/y2slte.md) |
-| Galaxy S20 Ultra (SM-G988B) | `z3s` | `z3s` | Pincula | `base` | not built yet | [devices/z3s.md](devices/z3s.md) |
+| Galaxy S20+ 4G (SM-G985F) | `y2slte` | `y2s` | bbeguinstl (@bbeguinstl) | `gmkernel` (7.2) | not built yet | [devices/y2slte.md](devices/y2slte.md) |
+| Galaxy S20 Ultra (SM-G988B) | `z3s` | `z3s` | Pincula (@PinculaS20) | `base` | not built yet | [devices/z3s.md](devices/z3s.md) |
 
 Other base targets (`c1s`, `c2s`, `r8s`, `x1s`, `y2s`, `m21s`) build the same way but have no
 maintainer yet.
@@ -48,6 +48,12 @@ devices get it too; say so in the device notes.
 - Credit where fixes come from (other ROMs, ports, people) in `CREDITS.md` and the commit.
 - Never commit IMEIs, serials, MAC addresses or logs that contain them; never commit firmware
   or images built from it.
+
+## Reviews
+
+`.github/CODEOWNERS` asks the device maintainer to review pull requests that touch that
+device's paths (it takes effect once the maintainer is a collaborator of the repository).
+Everything else is reviewed by the owner.
 
 ## Known limitations
 

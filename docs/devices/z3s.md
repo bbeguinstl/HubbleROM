@@ -1,6 +1,6 @@
 # Galaxy S20 Ultra (SM-G988B, z3s)
 
-**Maintainer:** Pincula (with his AI assistant). **Status:** not built with HubbleROM yet.
+**Maintainer:** Pincula ([@PinculaS20](https://github.com/PinculaS20)), with his AI assistant. **Status:** not built with HubbleROM yet.
 
 Build: `HUBBLE_TARGET=z3s ./hubble.sh all <beta zip>` (kernel: base). See
 [../DEVICES.md](../DEVICES.md) for where changes go and the rules.

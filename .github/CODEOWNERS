@@ -1,0 +1,6 @@
+# Default: the project owner reviews everything.
+*                         @bbeguinstl
+
+# z3s (Galaxy S20 Ultra): Pincula maintains it (docs/DEVICES.md).
+/overlay/target/z3s/      @PinculaS20 @bbeguinstl
+/docs/devices/z3s.md      @PinculaS20 @bbeguinstl
