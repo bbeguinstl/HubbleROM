@@ -63,6 +63,25 @@ What GMKERNEL already has (from the S20 FE / VibeOS work, Debian userspace, not 
 - Stock modem driver: `drivers/soc/samsung/cpif` (`CONFIG_EXYNOS_MODEM_IF`,
   `CONFIG_SEC_MODEM_S5100`, `CONFIG_SHM_IPC`).
 
+Wi-Fi findings (2026-12-20):
+- Stock y2s (`arch/arm64/boot/dts/samsung/exynos990-y2s_common.dtsi`, At30c/SSM_990v2BYEXTREME):
+  `samsung,brcm-wlan` node, WLAN_EN = gpb0-4, host wake = gpa0-7; Wi-Fi on `&pcie_0`
+  (`pcie@133b0000`, `ep-device-type = <EP_BCM_WIFI>`), the same GEN2 root complex GMKERNEL
+  already runs for the S20 FE's QCA6390 (`exynos990-r8s.dts`: `&pcie_0` with
+  `vpcie-supply = <&wlan_en>`, DMA below 4 GB, `wifi-msi@f7200000`, S2MPU window). The S20
+  board (`exynos990-hubble-lte-common.dtsi`) already reserves `wifi-msi@f7200000` but does
+  not enable `&pcie_0` yet.
+- Stock driver `drivers/net/wireless/broadcom/bcmdhd_101_16` (~221k lines; `CONFIG_BCM4375`,
+  `CONFIG_BCMDHD_PCIE`, Exynos glue in `dhd_custom_exynos.c` / `dhd_custom_memprealloc.c`). It
+  calls only 6 functions of Samsung's own PCIe host: `exynos_pcie_pm_resume/pm_suspend`,
+  `exynos_pcie_register_event/deregister_event`, `exynos_pcie_l1ss_ctrl`,
+  `exynos_pcie_register_dump` (+ `exynos_pcie_notify`).
+- Approach: keep the Wi-Fi link up from boot like the r8s (WLAN_EN as `vpcie-supply` of
+  `&pcie_0`, so the BCM4375 enumerates at boot), turn those 6 calls into a small shim over the
+  dwc host (power calls succeed without touching the link), drop WLAN_EN control from the DHD
+  glue, keep host wake (gpa0-7) as the OOB interrupt. Then fix the 4.19→7.2 API changes
+  (cfg80211 above all).
+
 Plan (in order; tick and commit as you go):
 1. [x] Root in builds: `-k` (sKernelSU) as GMKERNEL ships it.
 2. [ ] Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
