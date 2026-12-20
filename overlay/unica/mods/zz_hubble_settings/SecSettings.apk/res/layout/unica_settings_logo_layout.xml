@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HubbleROM: header of Hubble Settings. Replaces the UN1CA layout of the same
+     name. The background view has no @id/logo_background_view on purpose, so
+     UnicaSettingsFragment finds no view and does not put the wallpaper there:
+     the Hubble banner stays. The UN1CA mark stays as credit. -->
+<FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <androidx.appcompat.widget.AppCompatImageView android:layout_width="match_parent" android:layout_height="150.0dp" android:src="@drawable/hubble_settings_banner" android:scaleType="centerCrop" />
+    <androidx.appcompat.widget.AppCompatImageView android:layout_gravity="center" android:layout_width="match_parent" android:layout_height="80.0dp" android:src="@drawable/custom_rom_logo" android:scaleType="centerInside" android:contentDescription="HubbleROM" />
+    <androidx.appcompat.widget.AppCompatImageView android:layout_gravity="bottom|center_horizontal" android:layout_width="wrap_content" android:layout_height="18.0dp" android:layout_marginBottom="10.0dp" android:src="@drawable/unica_logo" android:scaleType="fitCenter" android:adjustViewBounds="true" android:alpha="0.85" android:contentDescription="UN1CA" />
+</FrameLayout>

@@ -8,3 +8,6 @@
 source "$SRC_DIR/unica/configs/essi.base.sh" || return 1
 HUBBLE_SOURCE_SSI="essi"
 HUBBLE_ESSI_DONOR=""
+# Shown in About phone (overlay/unica/mods/zz_hubble_settings).
+HUBBLE_SOURCE_NAME="Galaxy S26+"
+HUBBLE_SOURCE_MODEL="SM-S947B"

@@ -16,6 +16,8 @@ HUBBLE_LOAD_PROFILE()
         source "$SRC_DIR/hubble/sources/select.sh" > /dev/null || exit 1
         printf 'HUBBLE_SOURCE_SSI=%q\n' "${HUBBLE_SOURCE_SSI:-essi}"
         printf 'HUBBLE_ESSI_DONOR=%q\n' "${HUBBLE_ESSI_DONOR:-}"
+        printf 'HUBBLE_SOURCE_NAME=%q\n' "${HUBBLE_SOURCE_NAME:-}"
+        printf 'HUBBLE_SOURCE_MODEL=%q\n' "${HUBBLE_SOURCE_MODEL:-}"
     )" || return 1
     eval "$vars"
     HUBBLE_KERNEL="${HUBBLE_KERNEL:-base}"

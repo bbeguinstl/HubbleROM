@@ -21,8 +21,11 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   for a non-Samsung system.
 - **Owner's priority (2026-12-19): the kernel first.** Bring GMKERNEL up on the y2slte, then
   build HubbleROM, which will ship that 7.2 kernel instead of the base extremekrnl.
+- Hubble Settings / About phone branding: `overlay/unica/mods/zz_hubble_settings`, see
+  [docs/BRANDING.md](docs/BRANDING.md). Art in the repo is a placeholder; the owner makes the
+  final art. Untested on a real SecSettings.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
-- Last updated: 2026-12-19.
+- Last updated: 2026-12-20.
 
 ## Rules
 
@@ -58,7 +61,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `hubble/debloat/` | extra debloat list |
 | `overlay/` | files placed over the base tree in `work/` |
 | `patches/base/` | patches applied to base files in `work/` |
-| `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates |
+| `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates, branding |
 
 ## Review checklist (for Gemini/Antigravity or any reviewer)
 

@@ -25,6 +25,7 @@ HUBBLE_TARGET="${HUBBLE_TARGET:-}"
 HUBBLE_SOURCE="${HUBBLE_SOURCE:-}"
 HUBBLE_KERNEL="${HUBBLE_KERNEL:-}"
 HUBBLE_DEBLOAT="${HUBBLE_DEBLOAT:-}"
+HUBBLE_ABOUT_DEVICE="${HUBBLE_ABOUT_DEVICE:-}"
 if [ -f "$LOCAL_ENV" ]; then
     # shellcheck disable=SC1090
     source "$LOCAL_ENV"
@@ -33,7 +34,10 @@ HUBBLE_TARGET="${HUBBLE_TARGET:-y2slte}"
 HUBBLE_SOURCE="${HUBBLE_SOURCE:-s26u}"
 HUBBLE_KERNEL="${HUBBLE_KERNEL:-base}"
 HUBBLE_DEBLOAT="${HUBBLE_DEBLOAT:-light}"
-export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT
+HUBBLE_ABOUT_DEVICE="${HUBBLE_ABOUT_DEVICE:-source}"
+export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT HUBBLE_ABOUT_DEVICE
+# Optional About phone overrides (zz_hubble_settings); empty = source profile.
+export HUBBLE_ABOUT_NAME="${HUBBLE_ABOUT_NAME:-}" HUBBLE_ABOUT_MODEL="${HUBBLE_ABOUT_MODEL:-}"
 
 # ---------------------------------------------------------------- helpers ---
 
@@ -100,6 +104,8 @@ Configuration (environment or hubble.local.env):
                   base = whatever base/ uses (S26+ One UI 9, known-good)
   HUBBLE_KERNEL   base | prebuilt | custom       (now: $HUBBLE_KERNEL)
   HUBBLE_DEBLOAT  light (base list) | full       (now: $HUBBLE_DEBLOAT)
+  HUBBLE_ABOUT_DEVICE  source | real  About phone shows the source device
+                  or the real one                (now: $HUBBLE_ABOUT_DEVICE)
 
 Details: docs/BUILDING.md
 EOF
