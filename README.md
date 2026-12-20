@@ -12,7 +12,7 @@ because releases cannot be created from the build session.
 | Kernel | Linux 7.2.15-y2slte, GMKERNEL by edugrepo1-jpg and contributors |
 | Source | https://github.com/edugrepo1-jpg/GMKERNEL/tree/65ad0e5304868f2ea807125979f5ed9dba294a68 (branch `exynos990-mainline-7`), GPL-2.0 |
 | Built | 2026-12-20, `./build.sh -m y2slte -j 4`, Ubuntu 24.04, aarch64-linux-gnu-gcc 13.3.0 |
-| Status | **Built, not booted yet.** For One UI (Samsung vendor). Not for HyperOS/AOSP. |
+| Status | `-ramdiskfix`: **booted** on an SM-G985F with Artisan (One UI), 2026-12-20. For One UI (Samsung vendor). Not for HyperOS/AOSP. |
 
 ### Builds
 
