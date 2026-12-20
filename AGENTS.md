@@ -50,7 +50,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 7. **No secrets.** Signing keys, tokens and private firmware links never go in the repo.
 8. **Shell style:** bash, `set -euo pipefail` in standalone scripts, module scripts follow
    UN1CA style (sourced, use `LOG`/`LOGW`/`ABORT`, `ADD_TO_WORK_DIR`, `DELETE_FROM_WORK_DIR`).
-   Run `shellcheck -x` on every script you touch.
+   Run `shellcheck -x` on every script you touch (CI fails on warnings).
 9. Work on a branch and open a pull request; the owner merges.
 
 ## Map
@@ -67,12 +67,15 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `overlay/` | files placed over the base tree in `work/` |
 | `patches/base/` | patches applied to base files in `work/` |
 | `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates, branding |
+| `tests/run.sh` | offline checks (XML, images, welcome.tsv, modules on mock APKs); run by CI |
+| `.github/workflows/checks.yml` | CI: shellcheck and `tests/run.sh` on every push and PR |
 
 ## Review checklist (for Gemini/Antigravity or any reviewer)
 
 When asked to review a PR or a file, check and report, citing file:line:
 
-1. Does `./hubble.sh prepare` still work from a clean clone (no edits in `base/`)?
+1. Does `./hubble.sh prepare` still work from a clean clone (no edits in `base/`)? Do
+   `tests/run.sh` and the Checks workflow pass? A module change needs a test there.
 2. Bash errors: unquoted variables, `set -e` pitfalls in sourced module code, missing
    `|| ABORT`, paths that break with spaces.
 3. Does a module assume a file exists in the source firmware that only exists in the S26+

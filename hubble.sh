@@ -96,6 +96,8 @@ Commands:
   inspect-source        Print the values of the extracted source firmware that
                         hubble/sources/<source>.sh must match
   status                Show the current configuration
+  doctor                Check tools, RAM, disk, base and imported firmware
+                        before a build (changes nothing)
   clean [all]           Remove work/ (and out/ with "all"; keeps out/odin)
   help                  This text
 
@@ -390,6 +392,101 @@ cmd_status()
     df -h "$HUBBLE_ROOT" | tail -n 1 | awk '{print "free disk:     " $4}'
 }
 
+# Checks everything a build needs, without changing anything. Run it before a
+# long build: the first one downloads ~20 GB and runs for hours.
+cmd_doctor()
+{
+    local fails=0 warns=0
+    ok()   { echo "  ${C_GRN}OK${C_RST}    $*"; }
+    bad()  { echo "  ${C_RED}FAIL${C_RST}  $*"; fails=$((fails + 1)); }
+    meh()  { echo "  ${C_YEL}WARN${C_RST}  $*"; warns=$((warns + 1)); }
+
+    echo "Host"
+    case "$HUBBLE_ROOT" in
+        /mnt/[a-z]/*) bad "repository on a Windows drive ($HUBBLE_ROOT); clone it into ~/HubbleROM" ;;
+        *) ok "repository in the Linux filesystem ($HUBBLE_ROOT)" ;;
+    esac
+    if grep -qi microsoft /proc/version 2> /dev/null; then
+        if [ -d /run/WSL ] || grep -q WSL2 /proc/version 2> /dev/null; then
+            ok "WSL2"
+        else
+            bad "WSL1 detected; run in PowerShell: wsl --set-version <distro> 2"
+        fi
+    fi
+    if grep -q $'\r' "$HUBBLE_ROOT/hubble.sh"; then
+        bad "CRLF checkout; run: git config core.autocrlf false && git checkout -- ."
+    else
+        ok "LF line endings"
+    fi
+    if [ "$(git config --get core.autocrlf || echo false)" != "false" ]; then
+        meh "git core.autocrlf is not false; run: git config --global core.autocrlf false"
+    fi
+
+    local mem_gb swap_gb disk_gb
+    mem_gb=$(awk '/^MemTotal:/ { printf "%d", $2 / 1048576 + 0.5 }' /proc/meminfo)
+    swap_gb=$(awk '/^SwapTotal:/ { printf "%d", $2 / 1048576 + 0.5 }' /proc/meminfo)
+    disk_gb=$(df -P -BG "$HUBBLE_ROOT" | awk 'NR == 2 { sub(/G/, "", $4); print $4 }')
+    if [ "$mem_gb" -ge 9 ]; then ok "RAM ${mem_gb} GB"
+    else meh "RAM ${mem_gb} GB; give WSL 10 GB in %UserProfile%\\.wslconfig (docs/BUILDING.md)"; fi
+    if [ "$swap_gb" -ge 12 ]; then ok "swap ${swap_gb} GB"
+    else meh "swap ${swap_gb} GB; 16 GB avoids out-of-memory kills (swap= in .wslconfig)"; fi
+    if [ "$disk_gb" -ge 150 ]; then ok "free disk ${disk_gb} GB"
+    elif [ "$disk_gb" -ge 80 ]; then meh "free disk ${disk_gb} GB; a full build needs ~150 GB"
+    else bad "free disk ${disk_gb} GB; a full build needs ~150 GB"; fi
+
+    echo "Tools"
+    local c missing=()
+    for c in git rsync unzip zip 7z python3 wget setfattr ccache clang ld.lld ffmpeg cwebp \
+            protoc make gcc g++ aarch64-linux-gnu-gcc java cargo cpio md5sum xxd; do
+        command -v "$c" > /dev/null 2>&1 || missing+=("$c")
+    done
+    if [ "${#missing[@]}" -eq 0 ]; then
+        ok "all build tools found"
+    else
+        bad "missing: ${missing[*]} (apt line in docs/BUILDING.md; cpio: sudo apt install -y cpio)"
+    fi
+    if command -v java > /dev/null 2>&1; then
+        local jv
+        jv=$(java -version 2>&1 | sed -n -E 's/.*version "([0-9]+).*/\1/p' | head -n 1)
+        if [ -n "$jv" ] && [ "$jv" -ge 17 ]; then ok "Java $jv"
+        else meh "Java ${jv:-unknown}; apktool wants 17 or newer (openjdk-17-jdk-headless)"; fi
+    fi
+    if command -v mkbootimg > /dev/null 2>&1; then
+        ok "mkbootimg"
+    else
+        meh "mkbootimg not in PATH; fine if the base builds it, else install the mkbootimg package"
+    fi
+
+    echo "Sources"
+    local sub
+    sub=$(git -C "$HUBBLE_ROOT" submodule status base 2> /dev/null | cut -c1)
+    if [ ! -f "$BASE_DIR/buildenv.sh" ]; then
+        bad "base/ is empty; run: ./hubble.sh setup"
+    elif [ "$sub" = "+" ]; then
+        meh "base/ is not at the commit this branch expects; run: git submodule update --init --depth 1 base"
+    else
+        ok "base/ at $(git -C "$BASE_DIR" rev-parse --short HEAD 2> /dev/null)"
+    fi
+    if [ -f "$LOCAL_ENV" ]; then ok "hubble.local.env present"
+    else meh "no hubble.local.env; defaults are used (cp hubble.local.env.example hubble.local.env)"; fi
+    if [ "$HUBBLE_SOURCE" = "s26u" ]; then
+        if [ -f "$OUT_ROOT/odin/SM-S948B_EUX/.hubble_imported" ]; then
+            ok "S26 Ultra beta imported (out/odin/SM-S948B_EUX)"
+        else
+            bad "S26 Ultra beta not imported; run: ./hubble.sh import-fw <beta zip> SM-S948B EUX"
+        fi
+    fi
+    echo "  info  the build downloads the S26+ (SM-S947B) and S20+ (SM-G985F) firmwares from Samsung"
+    echo "        the first time (~20 GB) unless they are already in out/odin/"
+
+    echo
+    if [ "$fails" -gt 0 ]; then
+        echo "${C_RED}$fails problem(s) to fix before ./hubble.sh build${C_RST} ($warns warning(s))"
+        return 1
+    fi
+    echo "${C_GRN}Ready to build${C_RST} ($warns warning(s))"
+}
+
 cmd_clean()
 {
     rm -rf "$WORK_TREE"
@@ -413,6 +510,7 @@ case "$CMD" in
     ssi-diff) cmd_ssi_diff "$@" ;;
     inspect-source) cmd_inspect_source "$@" ;;
     status) cmd_status "$@" ;;
+    doctor) cmd_doctor "$@" ;;
     clean) cmd_clean "$@" ;;
     help|-h|--help) cmd_help ;;
     *) die "unknown command: $CMD (./hubble.sh help)" ;;

@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 HubbleROM contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Offline checks for HubbleROM: no base/, no firmware, no network.
+#   - every overlay XML parses, every artwork file decodes
+#   - hubble/setupwizard/welcome.tsv is well formed
+#   - zz_hubble_settings and zz_hubble_setupwizard run against mock decoded APKs,
+#     twice (the second run is an incremental build)
+# The UN1CA helpers the modules call are stubbed. This proves the scripts do what
+# they claim on inputs shaped like the real APKs; it does not prove the real APKs
+# have those shapes. Usage: tests/run.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+FAILS=0
+
+pass() { echo "ok   $*"; }
+fail() { echo "FAIL $*"; FAILS=$((FAILS + 1)); }
+check() { # check <description> <command...>
+    local d="$1"; shift
+    if "$@"; then pass "$d"; else fail "$d"; fi
+}
+
+# ------------------------------------------------------------------ assets --
+
+xml_ok=true
+while IFS= read -r f; do
+    python3 -I -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' "$f" 2> /dev/null || {
+        echo "     bad XML: $f"; xml_ok=false; }
+done < <(find "$ROOT/overlay" -name '*.xml' -type f)
+check "overlay XML files parse" $xml_ok
+
+if python3 -I -c 'import PIL' 2> /dev/null; then
+    img_ok=true
+    while IFS= read -r f; do
+        python3 -I -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).load()' "$f" 2> /dev/null || {
+            echo "     bad image: $f"; img_ok=false; }
+    done < <(find "$ROOT/overlay" -type f \( -name '*.webp' -o -name '*.png' -o -name '*.jpg' \))
+    check "overlay images decode" $img_ok
+else
+    echo "skip overlay images (python3-pil not installed)"
+fi
+
+tsv="$ROOT/hubble/setupwizard/welcome.tsv"
+check "welcome.tsv: two tab-separated columns" \
+    test -z "$(awk -F '\t' '!/^#/ && NF != 2' "$tsv")"
+check "welcome.tsv: no duplicate locales" \
+    test -z "$(awk -F '\t' '!/^#/ { print $1 }' "$tsv" | sort | uniq -d)"
+check "welcome.tsv: has en and pt" \
+    test "$(awk -F '\t' '$1 == "en" || $1 == "pt"' "$tsv" | wc -l)" -eq 2
+
+# ---------------------------------------------------------- module harness --
+
+stubs()
+{
+    cat << 'EOF'
+LOG() { echo "LOG $*"; }
+LOGW() { echo "WARN $*"; }
+LOG_STEP_IN() { echo "IN $*"; }
+LOG_STEP_OUT() { :; }
+ABORT() { echo "ABORT $*"; exit 1; }
+DECODE_APK() { :; }
+SET_PROP() { echo "SET_PROP $*"; }
+SET_FLOATING_FEATURE_CONFIG() { echo "SFF $*"; }
+SMALI_PATCH() { sed -i "s/$6/$7/" "$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk/$3"; echo "SMALI $3"; }
+EOF
+}
+
+run_module() # run_module <module dir> <log> [VAR=value...]
+{
+    local mod="$1" log="$2"; shift 2
+    env "$@" SRC_DIR="$TMP/src" APKTOOL_DIR="$TMP/apk" WORK_DIR="$TMP/work" MODPATH="$mod" \
+        bash -c 'set -u; source "$1"; source "$MODPATH/customize.sh"' _ "$TMP/stubs.sh" > "$log" 2>&1
+}
+
+stubs > "$TMP/stubs.sh"
+mkdir -p "$TMP/src/hubble/sources" "$TMP/src/hubble/setupwizard" "$TMP/work"
+cp "$ROOT/hubble/lib.sh" "$TMP/src/hubble/"
+cp "$tsv" "$TMP/src/hubble/setupwizard/"
+printf 'HUBBLE_SOURCE_NAME="Galaxy S26 Ultra"\nHUBBLE_SOURCE_MODEL=SM-S948B\n' > "$TMP/src/hubble/sources/select.sh"
+
+# ------------------------------------------------------- zz_hubble_settings --
+
+S="$TMP/apk/system/priv-app/SecSettings/SecSettings.apk"
+G="smali_classes3/com/samsung/android/settings/deviceinfo/aboutphone/ModelNameGetter.smali"
+mkdir -p "$S/res/values" "$S/res/values-pt-rBR" "$S/res/xml" "$(dirname "$S/$G")"
+printf '<resources>\n<string name="unica_settings_title">UN1CA Settings</string>\n<string name="unica_spoof_settings_title">UN1CA spoof</string>\n</resources>\n' \
+    > "$S/res/values/strings.xml"
+printf '<resources>\n<string name="unica_settings_title">Configurações UN1CA</string>\n</resources>\n' \
+    > "$S/res/values-pt-rBR/strings.xml"
+printf '<resources>\n<color name="sec_dashboard_unica_color">#95b9db</color>\n</resources>\n' > "$S/res/values/colors.xml"
+printf '<?xml version="1.0" encoding="utf-8"?>\n<PreferenceScreen android:title="@string/x"\n  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:settings="http://schemas.android.com/apk/res-auto">\n    <Preference android:key="one_ui" settings:controller="com.samsung.android.settings.deviceinfo.softwareinfo.OneUIVersionPreferenceController" />\n</PreferenceScreen>\n' \
+    > "$S/res/xml/sec_software_info.xml"
+printf '.method public getModelName()Ljava/lang/String;\n    const-string v0, "ro.boot.em.model"\n.end method\n' > "$S/$G"
+
+M="$ROOT/overlay/unica/mods/zz_hubble_settings"
+for pass_no in 1 2; do
+    log="$TMP/settings$pass_no.log"
+    if run_module "$M" "$log" && ! grep -q ABORT "$log"; then
+        pass "zz_hubble_settings run $pass_no"
+    else
+        fail "zz_hubble_settings run $pass_no"; sed 's/^/     /' "$log"
+    fi
+done
+check "settings: title renamed (en)" grep -q '>Hubble Settings<' "$S/res/values/strings.xml"
+check "settings: title renamed (pt-BR)" grep -q '>Configurações Hubble<' "$S/res/values-pt-rBR/strings.xml"
+check "settings: feature strings untouched" grep -q '>UN1CA spoof<' "$S/res/values/strings.xml"
+check "settings: icon color" grep -q '#ff1d63ed' "$S/res/values/colors.xml"
+check "settings: model number prop" grep -q '"ro.hubble.about.model"' "$S/$G"
+check "settings: brand name set" grep -q 'SFF SEC_FLOATING_FEATURE_SETTINGS_CONFIG_BRAND_NAME Galaxy S26 Ultra' "$TMP/settings1.log"
+check "settings: one artwork preference after two runs" \
+    test "$(grep -c hubble_software_info_art "$S/res/xml/sec_software_info.xml")" -eq 1
+check "settings: logo copied (light and dark)" \
+    test -f "$S/res/drawable-nodpi/custom_rom_logo.webp" -a -f "$S/res/drawable-night-nodpi/custom_rom_logo.webp"
+run_module "$M" "$TMP/settings-real.log" HUBBLE_ABOUT_DEVICE=real || true
+check "settings: HUBBLE_ABOUT_DEVICE=real skips About phone" \
+    bash -c "grep -q 'real device' '$TMP/settings-real.log' && ! grep -q SFF '$TMP/settings-real.log'"
+
+# ---------------------------------------------------- zz_hubble_setupwizard --
+
+W="$TMP/apk/system/priv-app/SecSetupWizard_Global/SecSetupWizard_Global.apk"
+mkw() { mkdir -p "$W/res/$1"; printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="intro_welcome">%s</string>\n    <string name="other">Welcome back</string>\n</resources>\n' "$2" > "$W/res/$1/strings.xml"; }
+mkw values 'Welcome!'
+mkw values-pt-rBR 'Bem-vindo!'
+mkw values-tr 'Hoş geldiniz!'
+mkw values-zh-rCN-v34 '欢迎'
+mkw values-b+sr+Latn 'Dobrodošli'
+mkw values-xx 'Xx'
+
+M="$ROOT/overlay/unica/mods/zz_hubble_setupwizard"
+for pass_no in 1 2; do
+    log="$TMP/suw$pass_no.log"
+    if run_module "$M" "$log" && grep -q 'Setup wizard welcome text: intro_welcome' "$log"; then
+        pass "zz_hubble_setupwizard run $pass_no"
+    else
+        fail "zz_hubble_setupwizard run $pass_no"; sed 's/^/     /' "$log"
+    fi
+done
+check "setupwizard: en" grep -q '>Welcome to HubbleROM<' "$W/res/values/strings.xml"
+check "setupwizard: pt-BR" grep -q '>Bem-vindo ao HubbleROM<' "$W/res/values-pt-rBR/strings.xml"
+check "setupwizard: apostrophe escaped (tr)" grep -qF ">HubbleROM\\'a hoş geldiniz<" "$W/res/values-tr/strings.xml"
+check "setupwizard: -v34 qualifier (zh-rCN)" grep -q '>欢迎使用 HubbleROM<' "$W/res/values-zh-rCN-v34/strings.xml"
+check "setupwizard: b+sr+Latn" grep -q '>Dobro došli u HubbleROM<' "$W/res/values-b+sr+Latn/strings.xml"
+check "setupwizard: unknown locale falls back to English" grep -q '>Welcome to HubbleROM<' "$W/res/values-xx/strings.xml"
+check "setupwizard: other strings untouched" grep -q '>Welcome back<' "$W/res/values/strings.xml"
+
+echo
+if [ "$FAILS" -gt 0 ]; then
+    echo "$FAILS check(s) failed"
+    exit 1
+fi
+echo "all checks passed"
