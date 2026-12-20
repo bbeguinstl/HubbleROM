@@ -15,8 +15,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 - Build system written and unit-tested with fake inputs (prepare, import-fw, QSSI bridge,
   installer transform). **No real build or boot yet.**
 - The owner's kernel GMKERNEL (Linux 7.2 with Samsung drivers ported) runs the One UI vendor on
-  the x1slte. `hubble/kernel/gmkernel/0001-*.patch` unifies the y2slte with that board (DTB
-  builds, not booted); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
+  the x1slte. The y2slte unification is merged in GMKERNEL `exynos990-mainline-7`
+  (`f117a5f`..`65ad0e5`, 2026-12-20; builds, not booted); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
   still default to `HUBBLE_KERNEL=base`. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
   for a non-Samsung system.
 - **Owner's priority (2026-12-19): the kernel first.** Bring GMKERNEL up on the y2slte, then
@@ -24,9 +24,10 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 - Hubble Settings / About phone branding: `overlay/unica/mods/zz_hubble_settings`, see
   [docs/BRANDING.md](docs/BRANDING.md), and the setup wizard welcome text
   (`zz_hubble_setupwizard`). Owner's art is in place. Both untested on the real APKs.
-- GMKERNEL: the y2slte work is in four commits on f6bb099 at
-  bbeguinstl/GMKERNEL-y2slte branch `exynos990-mainline-7` (the owner opens the PR to
-  edugrepo1-jpg/GMKERNEL `exynos990-mainline-7`). Same tree as the patch in `hubble/kernel/gmkernel/`.
+- GMKERNEL changes go to edugrepo1-jpg/GMKERNEL `exynos990-mainline-7`. Until the Claude GitHub
+  App is installed there, they go through the owner's temporary fork bbeguinstl/GMKERNEL-y2slte
+  (same branch name) and a pull request; the fork is deleted afterwards. Commits: author the
+  owner, Claude as co-author.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
 - Last updated: 2026-12-20.
 

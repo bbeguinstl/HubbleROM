@@ -14,8 +14,8 @@
   reviews GMKERNEL (mainline 7.2) and how to build it through the slot.
 - docs/MAINLINE_PLAN.md: phased plan (M0–M5) for a mainline vendor on GMKERNEL.
 - GMKERNEL y2slte unification patch (`hubble/kernel/gmkernel/`); KERNEL.md corrected: the
-  x1slte config runs the One UI vendor. Patch rebased on GMKERNEL `f6bb099` (newer
-  x1slte fixes included; built, not booted).
+  x1slte config runs the One UI vendor. Now merged in GMKERNEL `exynos990-mainline-7`
+  (`f117a5f`..`65ad0e5`; built, not booted), so the patch was removed.
 - Hubble Settings (`zz_hubble_settings`): UN1CA Settings rebranded (logo, banner, icon,
   names; UN1CA mark kept as credit), About phone shows the source device (Galaxy S26 Ultra,
   SM-S948B; `HUBBLE_ABOUT_DEVICE=real` to turn off), artwork in Software information.
