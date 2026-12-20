@@ -40,6 +40,13 @@ export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT HUBB
 export HUBBLE_ABOUT_NAME="${HUBBLE_ABOUT_NAME:-}" HUBBLE_ABOUT_MODEL="${HUBBLE_ABOUT_MODEL:-}"
 # Setup wizard welcome string names (zz_hubble_setupwizard); empty = find "Welcome!".
 export HUBBLE_SUW_WELCOME_KEYS="${HUBBLE_SUW_WELCOME_KEYS:-}"
+# OTA manifest the ROM updater reads (zz_hubble_ota); empty disables checks.
+HUBBLE_OTA_REPO="${HUBBLE_OTA_REPO:-bbeguinstl/HubbleROM}"
+if [ -z "${HUBBLE_OTA_MANIFEST_URL+set}" ]; then
+    export HUBBLE_OTA_MANIFEST_URL="https://github.com/$HUBBLE_OTA_REPO/releases/latest/download/ota-y2s.json"
+else
+    export HUBBLE_OTA_MANIFEST_URL
+fi
 
 # ---------------------------------------------------------------- helpers ---
 
@@ -102,6 +109,9 @@ Commands:
                         (overlay XML, artwork, welcome.tsv, Hubble modules)
   all [firmware zip]    Everything in order, stopping at the first problem:
                         setup (if needed), check, doctor, import-fw, build
+  ota prepare|upload|publish <tag>
+                        Publish an update for the ROM updater to
+                        $HUBBLE_OTA_REPO releases (docs/OTA.md)
   clean [all]           Remove work/ (and out/ with "all"; keeps out/odin)
   help                  This text
 
@@ -562,6 +572,26 @@ cmd_all()
     info "Done. The flashable zip is in out/ (see docs/BUILDING.md, \"Flash\")."
 }
 
+# Publishes an OTA with the base's scripts/fota_release.py, to HubbleROM's
+# releases instead of the base author's. Runs on the user's PC (gh logged in).
+cmd_ota()
+{
+    local sub="${1:-}"
+    [ -n "$sub" ] && shift
+    check_base
+    [ -x "$WORK_TREE/scripts/fota_release.py" ] || die "work/ not assembled or no scripts/fota_release.py; run ./hubble.sh prepare"
+    case "$sub" in
+        prepare) (cd "$WORK_TREE" && ./scripts/fota_release.py prepare --repo "$HUBBLE_OTA_REPO" "$@") ;;
+        upload) (cd "$WORK_TREE" && ./scripts/fota_release.py upload --repo "$HUBBLE_OTA_REPO" "$@") ;;
+        publish)
+            [ -n "${1:-}" ] || die "usage: ./hubble.sh ota publish <tag>"
+            need_cmd gh
+            gh release edit "$1" -R "$HUBBLE_OTA_REPO" --draft=false --latest
+            ;;
+        *) die "usage: ./hubble.sh ota prepare|upload|publish <tag> (docs/OTA.md)" ;;
+    esac
+}
+
 cmd_clean()
 {
     rm -rf "$WORK_TREE"
@@ -588,6 +618,7 @@ case "$CMD" in
     doctor) cmd_doctor "$@" ;;
     check) cmd_check "$@" ;;
     all) cmd_all "$@" ;;
+    ota) cmd_ota "$@" ;;
     clean) cmd_clean "$@" ;;
     help|-h|--help) cmd_help ;;
     *) die "unknown command: $CMD (./hubble.sh help)" ;;

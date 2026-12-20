@@ -108,6 +108,15 @@ check "kernel: wrong SHA-256 aborts" grep -q 'SHA-256 mismatch' "$TMP/kernel-bad
 run_module "$KM" "$TMP/kernel-5g.log" "${gmk_env[@]}" HUBBLE_TARGET=y2s || true
 check "kernel: gmkernel refuses other targets" grep -q 'only has a y2slte build' "$TMP/kernel-5g.log"
 
+# ------------------------------------------------------------ zz_hubble_ota --
+
+OM="$ROOT/overlay/unica/mods/zz_hubble_ota"
+run_module "$OM" "$TMP/ota.log" TARGET_CODENAME=y2s || true
+check "ota: manifest points at HubbleROM releases" \
+    grep -q 'SET_PROP system ro.unica.ota.manifest https://github.com/bbeguinstl/HubbleROM/releases/latest/download/ota-y2s.json' "$TMP/ota.log"
+run_module "$OM" "$TMP/ota-off.log" TARGET_CODENAME=y2s HUBBLE_OTA_MANIFEST_URL= || true
+check "ota: empty URL disables checks" grep -q 'manifest: (disabled)' "$TMP/ota-off.log"
+
 # ------------------------------------------------------- zz_hubble_settings --
 
 S="$TMP/apk/system/priv-app/SecSettings/SecSettings.apk"

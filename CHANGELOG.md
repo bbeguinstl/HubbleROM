@@ -25,6 +25,9 @@
   (`hubble/setupwizard/welcome.tsv`); string found at build time. Tested only on a mock.
 - `./hubble.sh doctor`: checks host, RAM/swap, disk, tools, `base/` and the imported beta
   before a build. `cpio` and `xxd` added to the package list.
+- OTA: the base's updater (Software update app) now points at HubbleROM's releases
+  (`zz_hubble_ota`); `./hubble.sh ota prepare|upload|publish`. Needs public releases and an
+  own signing key before real use (docs/OTA.md).
 - Default kernel is now GMKERNEL 7.2 (`HUBBLE_KERNEL=gmkernel`): the booted y2slte build,
   downloaded from `kernel-builds` with a SHA-256 check. On One UI only display, touch, battery,
   suspend and DVFS work. `HUBBLE_KERNEL=base` keeps the base kernel.

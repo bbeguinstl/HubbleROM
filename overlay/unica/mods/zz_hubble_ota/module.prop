@@ -1,0 +1,4 @@
+id=hubble_ota
+name=HubbleROM updates
+author=HubbleROM contributors
+description=Points the ROM updater (the base's patched FotaAgent, Settings > Software update) at HubbleROM's own releases instead of the base's.

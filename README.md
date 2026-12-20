@@ -69,6 +69,13 @@ se ainda não tiver importado.
 O zip sai em `out/HubbleROM_*.zip`, instalável no **TWRP** e no **OrangeFox**.
 Guia completo (dependências, WSL2, disco, RAM): [docs/BUILDING.md](docs/BUILDING.md).
 
+## Atualizações (OTA)
+
+A ROM se atualiza pelo app **Atualização de software** da Samsung, como na ShitStockMod do
+At30c (o sistema vem da base): ele busca as releases da HubbleROM, baixa e instala pelo TWRP.
+Ainda falta deixar as releases públicas e criar a chave de assinatura própria; veja
+[docs/OTA.md](docs/OTA.md).
+
 ## Opções
 
 | Variável | Valores | Padrão |
