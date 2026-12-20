@@ -1,0 +1,92 @@
+# "Welcome to HubbleROM" for the SecSetupWizard welcome screen.
+# <android locale qualifier><TAB><text>. Lookup: language-rREGION, then language,
+# then "en". Write apostrophes as they are; the module escapes them for Android.
+# Fixes from native speakers are welcome.
+en	Welcome to HubbleROM
+af	Welkom by HubbleROM
+am	እንኳን ወደ HubbleROM በደህና መጡ
+ar	مرحبًا بك في HubbleROM
+as	HubbleROMলৈ স্বাগতম
+az	HubbleROM-a xoş gəlmisiniz
+be	Вітаем у HubbleROM
+bg	Добре дошли в HubbleROM
+bn	HubbleROM-এ স্বাগতম
+bs	Dobro došli u HubbleROM
+ca	Benvingut a HubbleROM
+ckb	بەخێربێیت بۆ HubbleROM
+cs	Vítejte v HubbleROM
+cy	Croeso i HubbleROM
+da	Velkommen til HubbleROM
+de	Willkommen bei HubbleROM
+el	Καλώς ορίσατε στο HubbleROM
+es	Bienvenido a HubbleROM
+et	Tere tulemast HubbleROM-i
+eu	Ongi etorri HubbleROM-era
+fa	به HubbleROM خوش آمدید
+fi	Tervetuloa HubbleROMiin
+fil	Maligayang pagdating sa HubbleROM
+tl	Maligayang pagdating sa HubbleROM
+fr	Bienvenue sur HubbleROM
+ga	Fáilte go HubbleROM
+gl	Benvido a HubbleROM
+gu	HubbleROM માં આપનું સ્વાગત છે
+hi	HubbleROM में आपका स्वागत है
+hr	Dobro došli u HubbleROM
+hu	Üdvözöljük a HubbleROM-ban
+hy	Բարի գալուստ HubbleROM
+in	Selamat datang di HubbleROM
+id	Selamat datang di HubbleROM
+is	Velkomin í HubbleROM
+it	Benvenuto in HubbleROM
+iw	ברוכים הבאים ל-HubbleROM
+he	ברוכים הבאים ל-HubbleROM
+ja	HubbleROMへようこそ
+ka	კეთილი იყოს თქვენი მობრძანება HubbleROM-ში
+kk	HubbleROM-ға қош келдіңіз
+km	សូមស្វាគមន៍មកកាន់ HubbleROM
+kn	HubbleROM ಗೆ ಸುಸ್ವಾಗತ
+ko	HubbleROM에 오신 것을 환영합니다
+ky	HubbleROM-го кош келиңиз
+lo	ຍິນດີຕ້ອນຮັບສູ່ HubbleROM
+lt	Sveiki atvykę į HubbleROM
+lv	Laipni lūdzam HubbleROM
+mk	Добредојдовте во HubbleROM
+ml	HubbleROM-ലേക്ക് സ്വാഗതം
+mn	HubbleROM-д тавтай морил
+mr	HubbleROM मध्ये आपले स्वागत आहे
+ms	Selamat datang ke HubbleROM
+my	HubbleROM မှ ကြိုဆိုပါသည်
+nb	Velkommen til HubbleROM
+no	Velkommen til HubbleROM
+ne	HubbleROM मा स्वागत छ
+nl	Welkom bij HubbleROM
+or	HubbleROM କୁ ସ୍ୱାଗତ
+pa	HubbleROM ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ
+pl	Witamy w HubbleROM
+pt	Bem-vindo ao HubbleROM
+ro	Bun venit la HubbleROM
+ru	Добро пожаловать в HubbleROM
+si	HubbleROM වෙත සාදරයෙන් පිළිගනිමු
+sk	Vitajte v HubbleROM
+sl	Dobrodošli v HubbleROM
+sq	Mirë se vini në HubbleROM
+sr	Добро дошли у HubbleROM
+b+sr+Latn	Dobro došli u HubbleROM
+sv	Välkommen till HubbleROM
+sw	Karibu kwenye HubbleROM
+ta	HubbleROM-க்கு வரவேற்கிறோம்
+te	HubbleROMకి స్వాగతం
+tg	Хуш омадед ба HubbleROM
+th	ยินดีต้อนรับสู่ HubbleROM
+tk	HubbleROM-a hoş geldiňiz
+tr	HubbleROM'a hoş geldiniz
+uk	Ласкаво просимо до HubbleROM
+ur	HubbleROM میں خوش آمدید
+uz	HubbleROM-ga xush kelibsiz
+vi	Chào mừng bạn đến với HubbleROM
+xh	Wamkelekile kwi-HubbleROM
+zh-rCN	欢迎使用 HubbleROM
+zh-rHK	歡迎使用 HubbleROM
+zh-rTW	歡迎使用 HubbleROM
+zh	欢迎使用 HubbleROM
+zu	Siyakwamukela ku-HubbleROM

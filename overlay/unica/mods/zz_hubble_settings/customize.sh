@@ -44,9 +44,9 @@ while IFS= read -r f; do
         "$f"
 done < <(find "$SECSETTINGS_APK/res" -type f -path '*/values*/strings.xml')
 
-# Dashboard color of the Hubble Settings entry (UN1CA uses #95b9db).
+# Dashboard color of the Hubble Settings entry (UN1CA uses #95b9db; #1d63ed is the owner's icon color).
 while IFS= read -r f; do
-    sed -i -E 's|(<color name="sec_dashboard_unica_color">)[^<]*(</color>)|\1#ff5b6cf0\2|' "$f"
+    sed -i -E 's|(<color name="sec_dashboard_unica_color">)[^<]*(</color>)|\1#ff1d63ed\2|' "$f"
 done < <(find "$SECSETTINGS_APK/res" -type f -path '*/values*/colors.xml')
 
 LOG_STEP_OUT

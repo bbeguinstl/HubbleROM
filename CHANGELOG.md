@@ -19,5 +19,8 @@
 - Hubble Settings (`zz_hubble_settings`): UN1CA Settings rebranded (logo, banner, icon,
   names; UN1CA mark kept as credit), About phone shows the source device (Galaxy S26 Ultra,
   SM-S948B; `HUBBLE_ABOUT_DEVICE=real` to turn off), artwork in Software information.
-  Placeholder art; sizes in docs/BRANDING.md. Tested only against a mock SecSettings.
+  Owner's art in place (logo with light/dark versions, Software information art, icon
+  color #1d63ed, README banner). Tested only against a mock SecSettings.
+- Setup wizard (`zz_hubble_setupwizard`): "Welcome to HubbleROM" in 88 languages
+  (`hubble/setupwizard/welcome.tsv`); string found at build time. Tested only on a mock.
 - Not built or booted yet.

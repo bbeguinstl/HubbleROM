@@ -1,5 +1,7 @@
 # HubbleROM
 
+![HubbleROM](docs/assets/banner.jpg)
+
 ROM custom baseada em One UI para a linha **Galaxy S20 (Exynos 990)**, trazendo a
 **One UI 9.5 beta (Galaxy S26 Ultra)**. Primeiro alvo: **Galaxy S20+ 4G — y2slte (SM-G985F)**.
 

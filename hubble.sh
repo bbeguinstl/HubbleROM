@@ -38,6 +38,8 @@ HUBBLE_ABOUT_DEVICE="${HUBBLE_ABOUT_DEVICE:-source}"
 export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT HUBBLE_ABOUT_DEVICE
 # Optional About phone overrides (zz_hubble_settings); empty = source profile.
 export HUBBLE_ABOUT_NAME="${HUBBLE_ABOUT_NAME:-}" HUBBLE_ABOUT_MODEL="${HUBBLE_ABOUT_MODEL:-}"
+# Setup wizard welcome string names (zz_hubble_setupwizard); empty = find "Welcome!".
+export HUBBLE_SUW_WELCOME_KEYS="${HUBBLE_SUW_WELCOME_KEYS:-}"
 
 # ---------------------------------------------------------------- helpers ---
 
