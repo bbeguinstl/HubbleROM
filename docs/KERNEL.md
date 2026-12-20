@@ -106,12 +106,18 @@ was cut at 240 of 559 KiB, but `/memory` and `/reserved-memory` come first and a
 
 So the memory map is not a reason for a failed boot.
 
-First boot attempt (2026-12-20, `65ad0e5`, on a HyperOS 4 port, not One UI): bootloop. Not
-diagnosed yet; the ROM's userspace was never a target of this kernel, so this says little about
-the kernel. Before restoring, pull `/sys/fs/pstore` from TWRP (GMKERNEL keeps a 16 KiB dmesg
-record at `0xeb308000`, inside the stock pstore area; the recovery kernel may not parse it).
+First boot attempt (2026-12-20, `65ad0e5`, on a HyperOS 4 port): bootloop, 5 s after the
+splash. The pstore record (`dmesg-ramoops-0`) shows the kernel came up fine and ran `/init` at
+0.74 s; first-stage init then failed to mount `/proc`, `/sys`, `/mnt` and `/debug_ramdisk`
+and exited, and the kernel panicked ("Attempted to kill init"). Cause: GMKERNEL's
+`build/ramdisk/` holds only `init` and `fstab.exynos990`; git keeps no empty directories, so
+the mount points are missing from a fresh clone (a local tree that still has them would boot,
+which may be why the x1slte does). A rebuild with `mkdir -p
+{debug_ramdisk,dev,metadata,mnt,proc,second_stage_resources,sys,system}` before packing is on
+the `kernel-builds` branch (`-ramdiskfix`); built, not booted. Once it boots, the fix goes to
+GMKERNEL's `build.sh`.
 
-A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; bootloops on HyperOS 4, see above)
+A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; the first build bootloops, see above)
 is on the `kernel-builds` branch: `gmkernel/y2slte/GMKERNEL-y2slte-65ad0e5.zip`, with hashes.
 Releases cannot be created from the build session, so the branch stands in for one.
 
