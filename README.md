@@ -58,6 +58,13 @@ cd ~/HubbleROM && ./hubble.sh setup
 ```
 
 ```bash
+./hubble.sh doctor
+```
+
+`doctor` confere ferramentas, RAM, disco, a base e o firmware importado antes do build
+(não muda nada). Corrija todo FAIL antes de seguir.
+
+```bash
 ./hubble.sh build
 ```
 

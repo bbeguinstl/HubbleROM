@@ -85,8 +85,13 @@ board, since the stock 4.19 trees of the two differ only in a few values:
   them the camera HAL crashes) and 120 Hz HS in `decon_core.c` (same S6E3HAB modes).
 
 Built: `./build.sh -m y2slte` gives a 47929344-byte `boot.img` (BOOT is 61865984). **Not booted.** The memory map and carve-outs are the
-x1slte ones (same 8 GB, same firmware); before the first boot, compare them with the y2slte's
-own device tree from TWRP:
+x1slte ones. Checked against Samsung's own trees (2026-12-20): Samsung builds one outer DTB
+(`build/dtconfigs/exynos9830.cfg`, GMKERNEL `main` at `a9dc6ff`) for every Exynos 990 board
+except the r8s; the nine tables in the CI artifact of run 50122297509 have the same hash, and
+none of the x1s/y2s overlays touches `/reserved-memory` or `/memory`. The x1slte and y2slte
+board trees include the same modem file (`exynos9830-universal9830-cp-s5123-sipc.dtsi`) and add
+no reservation of their own. What is left is what the bootloader writes at boot (RAM size, 8 GB
+on both); before the first boot, confirm it with the y2slte's own device tree from TWRP:
 
 ```bash
 adb pull /sys/firmware/fdt y2slte.fdt && dtc -I dtb -O dts y2slte.fdt > y2slte-stock.dts

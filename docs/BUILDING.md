@@ -29,7 +29,7 @@ Then run `wsl --shutdown` in PowerShell and reopen Ubuntu. Clone into the Linux 
 ## 2. Packages
 
 ```bash
-sudo apt update && sudo apt install -y git rsync unzip zip p7zip-full python3 python-is-python3 wget attr ccache clang lld ffmpeg webp libbrotli-dev libbz2-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev protobuf-compiler build-essential g++-aarch64-linux-gnu gcc-aarch64-linux-gnu openjdk-17-jdk-headless cargo
+sudo apt update && sudo apt install -y git rsync unzip zip p7zip-full python3 python-is-python3 wget attr ccache clang lld ffmpeg webp libbrotli-dev libbz2-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev protobuf-compiler build-essential g++-aarch64-linux-gnu gcc-aarch64-linux-gnu openjdk-17-jdk-headless cargo cpio xxd
 ```
 
 ```bash
@@ -71,7 +71,15 @@ to re-download that firmware from Samsung (not even with `make_rom --force`; see
 The S26+ donor (SM-S947B) and the S20+ firmware (SM-G985F) are stable releases: the build
 downloads them from Samsung by itself.
 
-## 5. Build
+## 5. Check, then build
+
+```bash
+./hubble.sh doctor
+```
+
+Checks WSL2, RAM/swap, free disk, the build tools, `base/` and the imported beta, and changes
+nothing. Fix every FAIL before building: the first build downloads ~20 GB and runs for hours.
+
 
 ```bash
 ./hubble.sh build
