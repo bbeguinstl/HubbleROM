@@ -32,7 +32,7 @@ if [ -f "$LOCAL_ENV" ]; then
 fi
 HUBBLE_TARGET="${HUBBLE_TARGET:-y2slte}"
 HUBBLE_SOURCE="${HUBBLE_SOURCE:-s26u}"
-HUBBLE_KERNEL="${HUBBLE_KERNEL:-base}"
+HUBBLE_KERNEL="${HUBBLE_KERNEL:-gmkernel}"
 HUBBLE_DEBLOAT="${HUBBLE_DEBLOAT:-light}"
 HUBBLE_ABOUT_DEVICE="${HUBBLE_ABOUT_DEVICE:-source}"
 export HUBBLE_ROOT HUBBLE_TARGET HUBBLE_SOURCE HUBBLE_KERNEL HUBBLE_DEBLOAT HUBBLE_ABOUT_DEVICE
@@ -110,7 +110,9 @@ Configuration (environment or hubble.local.env):
   HUBBLE_SOURCE   source firmware profile        (now: $HUBBLE_SOURCE)
                   s26u = Galaxy S26 Ultra One UI 9.5 beta (default)
                   base = whatever base/ uses (S26+ One UI 9, known-good)
-  HUBBLE_KERNEL   base | prebuilt | custom       (now: $HUBBLE_KERNEL)
+  HUBBLE_KERNEL   gmkernel | base | prebuilt | custom (now: $HUBBLE_KERNEL)
+                  gmkernel = Linux 7.2 that boots One UI on the y2slte
+                  (only display, touch, battery, suspend, DVFS work); base = base kernel
   HUBBLE_DEBLOAT  light (base list) | full       (now: $HUBBLE_DEBLOAT)
   HUBBLE_ABOUT_DEVICE  source | real  About phone shows the source device
                   or the real one                (now: $HUBBLE_ABOUT_DEVICE)
@@ -470,6 +472,13 @@ cmd_doctor()
         meh "base/ is not at the commit this branch expects; run: git submodule update --init --depth 1 base"
     else
         ok "base/ at $(git -C "$BASE_DIR" rev-parse --short HEAD 2> /dev/null)"
+    fi
+    if [ "$HUBBLE_KERNEL" = "gmkernel" ]; then
+        if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
+            ok "gh logged in (downloads GMKERNEL from the private kernel-builds branch)"
+        else
+            bad "HUBBLE_KERNEL=gmkernel needs gh logged in: gh auth login (or HUBBLE_KERNEL=base)"
+        fi
     fi
     if [ -f "$LOCAL_ENV" ]; then ok "hubble.local.env present"
     else meh "no hubble.local.env; defaults are used (cp hubble.local.env.example hubble.local.env)"; fi

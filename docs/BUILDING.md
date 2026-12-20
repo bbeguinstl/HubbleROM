@@ -29,7 +29,7 @@ Then run `wsl --shutdown` in PowerShell and reopen Ubuntu. Clone into the Linux 
 ## 2. Packages
 
 ```bash
-sudo apt update && sudo apt install -y git rsync unzip zip p7zip-full python3 python-is-python3 wget attr ccache clang lld ffmpeg webp libbrotli-dev libbz2-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev protobuf-compiler build-essential g++-aarch64-linux-gnu gcc-aarch64-linux-gnu openjdk-17-jdk-headless cargo cpio xxd shellcheck
+sudo apt update && sudo apt install -y git rsync unzip zip p7zip-full python3 python-is-python3 wget attr ccache clang lld ffmpeg webp libbrotli-dev libbz2-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev protobuf-compiler build-essential g++-aarch64-linux-gnu gcc-aarch64-linux-gnu openjdk-17-jdk-headless cargo cpio xxd shellcheck curl
 ```
 
 ```bash

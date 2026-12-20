@@ -75,7 +75,7 @@ Guia completo (dependências, WSL2, disco, RAM): [docs/BUILDING.md](docs/BUILDIN
 |---|---|---|
 | `HUBBLE_TARGET` | `y2slte` (outros S20 depois) | `y2slte` |
 | `HUBBLE_SOURCE` | `s26u` (One UI 9.5 beta), `base` (One UI 9 da base) | `s26u` |
-| `HUBBLE_KERNEL` | `base`, `prebuilt`, `custom` ([docs/KERNEL.md](docs/KERNEL.md)) | `base` |
+| `HUBBLE_KERNEL` | `gmkernel` (Linux 7.2; por enquanto só tela, touch, bateria, suspensão e DVFS funcionam), `base` (kernel da base, tudo funciona), `prebuilt`, `custom` ([docs/KERNEL.md](docs/KERNEL.md)) | `gmkernel` |
 | `HUBBLE_DEBLOAT` | `light` (lista da base), `full` (+ `hubble/debloat/full.list`) | `light` |
 | `HUBBLE_ABOUT_DEVICE` | `source` ("Sobre o telefone" mostra Galaxy S26 Ultra / SM-S948B), `real` (Galaxy S20+ / SM-G985F); ver docs/BRANDING.md | `source` |
 

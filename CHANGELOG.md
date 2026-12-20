@@ -25,6 +25,9 @@
   (`hubble/setupwizard/welcome.tsv`); string found at build time. Tested only on a mock.
 - `./hubble.sh doctor`: checks host, RAM/swap, disk, tools, `base/` and the imported beta
   before a build. `cpio` and `xxd` added to the package list.
+- Default kernel is now GMKERNEL 7.2 (`HUBBLE_KERNEL=gmkernel`): the booted y2slte build,
+  downloaded from `kernel-builds` with a SHA-256 check. On One UI only display, touch, battery,
+  suspend and DVFS work. `HUBBLE_KERNEL=base` keeps the base kernel.
 - GMKERNEL boots on the y2slte (SM-G985F, Artisan One UI, 2026-12-20) after a ramdisk fix:
   a fresh clone of GMKERNEL packed a ramdisk without mount points and first-stage init
   panicked. Fix on the owner's fork for upstream; test zip on the `kernel-builds` branch.

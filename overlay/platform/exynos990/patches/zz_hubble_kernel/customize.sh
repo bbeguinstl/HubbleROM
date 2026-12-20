@@ -1,8 +1,11 @@
 # shellcheck shell=bash disable=SC2034
 # HubbleROM kernel slot. HUBBLE_KERNEL selects the kernel in the zip:
 #
-#   base      the base tree's extremekrnl module builds it (default; this
-#             module does nothing)
+#   gmkernel  GMKERNEL 7.2 (default): download the y2slte build that booted on
+#             an SM-G985F from the kernel-builds branch, check its SHA-256 and
+#             ship its boot.img and dtbo (as dtbo_lte.img, LTE only)
+#   base      the base tree's extremekrnl module builds it (this module does
+#             nothing)
 #   prebuilt  copy hubble/kernel/prebuilt/<TARGET_CODENAME>/{boot,dtbo,dtbo_lte}.img
 #   custom    clone/build HUBBLE_KERNEL_REPO (HUBBLE_KERNEL_BRANCH) with
 #             HUBBLE_KERNEL_BUILD_CMD; the command must leave the images in
@@ -27,10 +30,42 @@ HUBBLE_INSTALL_KERNEL_IMAGES()
             LOG "- Using $IMG from ${DIR//$SRC_DIR\//} ($(sha256sum "$DIR/$IMG" | cut -c 1-16))"
         fi
     done
-    [ -s "$WORK_DIR/kernel/dtbo.img" ] || LOGW "HubbleROM: no dtbo.img provided, the zip will keep the device's current dtbo"
+    [ -s "$WORK_DIR/kernel/dtbo.img" ] || [ -s "$WORK_DIR/kernel/dtbo_lte.img" ] || LOGW "HubbleROM: no dtbo.img provided, the zip will keep the device's current dtbo"
 }
 
+HUBBLE_GMKERNEL_URL="${HUBBLE_GMKERNEL_URL:-https://github.com/bbeguinstl/HubbleROM/raw/kernel-builds/gmkernel/y2slte/GMKERNEL-y2slte-65ad0e5-ramdiskfix.zip}"
+HUBBLE_GMKERNEL_GH="${HUBBLE_GMKERNEL_GH-repos/bbeguinstl/HubbleROM/contents/gmkernel/y2slte/GMKERNEL-y2slte-65ad0e5-ramdiskfix.zip?ref=kernel-builds}"
+HUBBLE_GMKERNEL_SHA256="${HUBBLE_GMKERNEL_SHA256:-28a776655ee276d6f19d048acae9acf9230112a3769fa0c1fc1a73504defa98e}"
+
 case "$HUBBLE_KERNEL" in
+    gmkernel)
+        [ "${HUBBLE_TARGET:-}" = "y2slte" ] || ABORT "HubbleROM: HUBBLE_KERNEL=gmkernel only has a y2slte build (target ${HUBBLE_TARGET:-?}); use HUBBLE_KERNEL=base"
+        HUBBLE_GMK_DIR="$OUT_DIR/hubble/gmkernel"
+        HUBBLE_GMK_ZIP="$HUBBLE_GMK_DIR/${HUBBLE_GMKERNEL_URL##*/}"
+        mkdir -p "$HUBBLE_GMK_DIR"
+        if [ ! -s "$HUBBLE_GMK_ZIP" ] || ! sha256sum "$HUBBLE_GMK_ZIP" | grep -q "^$HUBBLE_GMKERNEL_SHA256 "; then
+            LOG "- Downloading GMKERNEL: $HUBBLE_GMKERNEL_URL"
+            # The repository is private: plain curl gets a 404, so fall back to
+            # the user's gh login (gh auth login) through the contents API.
+            if ! curl -fsL --retry 3 -o "$HUBBLE_GMK_ZIP.part" "$HUBBLE_GMKERNEL_URL"; then
+                command -v gh > /dev/null 2>&1 && [ -n "$HUBBLE_GMKERNEL_GH" ] \
+                    || ABORT "HubbleROM: GMKERNEL download failed (private repository? run: gh auth login)"
+                LOG "- Plain download refused, using gh: $HUBBLE_GMKERNEL_GH"
+                gh api -H "Accept: application/vnd.github.raw" "$HUBBLE_GMKERNEL_GH" > "$HUBBLE_GMK_ZIP.part" \
+                    || ABORT "HubbleROM: GMKERNEL download failed (run: gh auth login)"
+            fi
+            mv -f "$HUBBLE_GMK_ZIP.part" "$HUBBLE_GMK_ZIP"
+        fi
+        sha256sum "$HUBBLE_GMK_ZIP" | grep -q "^$HUBBLE_GMKERNEL_SHA256 " \
+            || ABORT "HubbleROM: GMKERNEL zip SHA-256 mismatch ($HUBBLE_GMK_ZIP)"
+        rm -rf "$HUBBLE_GMK_DIR/img"; mkdir -p "$HUBBLE_GMK_DIR/img"
+        unzip -p "$HUBBLE_GMK_ZIP" files/y2slte/boot.img > "$HUBBLE_GMK_DIR/img/boot.img" \
+            && unzip -p "$HUBBLE_GMK_ZIP" files/y2slte/dtbo.img > "$HUBBLE_GMK_DIR/img/dtbo_lte.img" \
+            || ABORT "HubbleROM: GMKERNEL zip has no y2slte images"
+        LOGW "HubbleROM: kernel GMKERNEL 7.2 (y2slte): on One UI only display, touch, battery, suspend and DVFS work; treat everything else as broken (docs/KERNEL.md)"
+        HUBBLE_INSTALL_KERNEL_IMAGES "$HUBBLE_GMK_DIR/img"
+        unset HUBBLE_GMK_DIR HUBBLE_GMK_ZIP
+        ;;
     base)
         LOG "- Kernel: base (extremekrnl)"
         ;;
@@ -57,7 +92,7 @@ case "$HUBBLE_KERNEL" in
         unset HUBBLE_KERNEL_DIR
         ;;
     *)
-        ABORT "HubbleROM: unknown HUBBLE_KERNEL \"$HUBBLE_KERNEL\" (base|prebuilt|custom)"
+        ABORT "HubbleROM: unknown HUBBLE_KERNEL \"$HUBBLE_KERNEL\" (gmkernel|base|prebuilt|custom)"
         ;;
 esac
 unset -f HUBBLE_INSTALL_KERNEL_IMAGES

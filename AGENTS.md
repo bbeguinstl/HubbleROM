@@ -18,7 +18,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   the x1slte. The y2slte unification is merged in GMKERNEL `exynos990-mainline-7`
   (`f117a5f`..`65ad0e5`, 2026-12-20). **Booted** on an SM-G985F (Artisan, One UI) on
   2026-12-20 with the ramdisk mount-point fix (fork commit `9b4d9c1`, PR to upstream pending); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
-  still default to `HUBBLE_KERNEL=base`. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
+  default to `HUBBLE_KERNEL=gmkernel` since 2026-12-20 (owner's decision; on One UI only display,
+  touch, battery, suspend and DVFS work, see docs/KERNEL.md); `base` gives a working kernel. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
   for a non-Samsung system.
 - **Owner's priority (2026-12-19): the kernel first.** Bring GMKERNEL up on the y2slte, then
   build HubbleROM, which will ship that 7.2 kernel instead of the base extremekrnl.
