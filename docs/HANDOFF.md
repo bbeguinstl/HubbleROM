@@ -43,10 +43,8 @@ x1slte bring-up). The shared S20 board is `arch/arm64/boot/dts/exynos/exynos990-
 Stock 4.19 reference kernel: https://github.com/At30c/SSM_990v2BYEXTREME.
 
 **Owner's rules for kernel builds:**
-- Always build with **KernelSU-Next** ("ksun"). GMKERNEL's `./build.sh -k` currently clones
-  sKernelSU (doubledashdot), not KernelSU-Next: switch it to KernelSU-Next
-  (https://github.com/KernelSU-Next/KernelSU-Next) or make the repo selectable, and check it
-  builds on 7.2.
+- Always build with root: `./build.sh -k` (sKernelSU, which Miguel added; the owner said to
+  keep it, KernelSU-Next is not needed).
 - Every kernel built with the requested fixes goes to HubbleROM's `kernel-builds` branch
   (`gmkernel/<device>/`, zip + `SHA256SUMS` + README entry saying built/booted) so the owner
   can download it. Build: `./build.sh -m y2slte -k -j 4` (note `-j 4`, not `-j4`).
@@ -66,14 +64,14 @@ What GMKERNEL already has (from the S20 FE / VibeOS work, Debian userspace, not 
   `CONFIG_SEC_MODEM_S5100`, `CONFIG_SHM_IPC`).
 
 Plan (in order; tick and commit as you go):
-1. [ ] KernelSU-Next in GMKERNEL's build (above).
+1. [x] Root in builds: `-k` (sKernelSU) as GMKERNEL ships it.
 2. [ ] Wi-Fi: port `bcmdhd_101_16` (BCM4375, PCIe) to 7.2 on the GEN2 dwc root complex of the
    S20 board, with its S2MPU window, WLAN_EN/host-wake GPIOs and reserved memory from the
    stock y2slte DTS. Then hotspot (AP mode through the same driver).
 3. [ ] Modem: give One UI's `cbd`/`rild` the Samsung cpif interface, either by porting stock
    `cpif` on top of the dwc GEN4 root complex or by a cpif-compatible front end on
    `s5123-cp`. Decide after reading both; document the decision.
-4. [ ] Build with `-k` (KernelSU-Next), upload to `kernel-builds`, update HubbleROM's pin, and
+4. [ ] Build with `-k` (sKernelSU), upload to `kernel-builds`, update HubbleROM's pin, and
    tell the owner exactly what to test (logs: `dmesg`, `logcat -b radio`, `ip link`).
 
 Nothing in this task is built or booted yet.

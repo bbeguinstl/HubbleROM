@@ -10,7 +10,8 @@
 #             build GMKERNEL from source: clone HUBBLE_GMKERNEL_REPO
 #             (HUBBLE_GMKERNEL_BRANCH), apply the device maintainers' kernel
 #             patches from hubble/kernel/gmkernel/<HUBBLE_TARGET>/*.patch with
-#             git am, run ./build.sh -m <HUBBLE_TARGET> and ship the images.
+#             git am, run ./build.sh -m <HUBBLE_TARGET> -k (root: sKernelSU) and
+#             ship the images.
 #             The patches are later sent to GMKERNEL (docs/DEVICES.md).
 #   base      the base tree's extremekrnl module builds it (this module does
 #             nothing)
@@ -125,8 +126,8 @@ case "$HUBBLE_KERNEL" in
         else
             LOG "- No kernel patches for $HUBBLE_TARGET (hubble/kernel/gmkernel/$HUBBLE_TARGET/)"
         fi
-        LOG "- Building GMKERNEL for $HUBBLE_TARGET (./build.sh -m $HUBBLE_TARGET --no-zip)"
-        (cd "$HUBBLE_GMK_SRC" && ./build.sh -m "$HUBBLE_TARGET" --no-zip) \
+        LOG "- Building GMKERNEL for $HUBBLE_TARGET (./build.sh -m $HUBBLE_TARGET -k --no-zip, root: sKernelSU)"
+        (cd "$HUBBLE_GMK_SRC" && ./build.sh -m "$HUBBLE_TARGET" -k --no-zip) \
             || ABORT "HubbleROM: GMKERNEL build failed (log above)"
         HUBBLE_GMK_DIR="$OUT_DIR/hubble/gmkernel-src-img"
         rm -rf "$HUBBLE_GMK_DIR"; mkdir -p "$HUBBLE_GMK_DIR"
