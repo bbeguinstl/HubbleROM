@@ -25,7 +25,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   [docs/BRANDING.md](docs/BRANDING.md), and the setup wizard welcome text
   (`zz_hubble_setupwizard`). Owner's art is in place. Both untested on the real APKs.
 - GMKERNEL: the y2slte work is in four commits on f6bb099 at
-  bbeguinstl/GMKERNEL-y2slte branch `y2slte-unify` (the owner opens the PR to
+  bbeguinstl/GMKERNEL-y2slte branch `exynos990-mainline-7` (the owner opens the PR to
   edugrepo1-jpg/GMKERNEL `exynos990-mainline-7`). Same tree as the patch in `hubble/kernel/gmkernel/`.
 - Next steps, in order: [docs/ROADMAP.md](docs/ROADMAP.md) section 0.1.
 - Last updated: 2026-12-20.
