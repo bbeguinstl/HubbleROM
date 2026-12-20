@@ -98,6 +98,10 @@ Commands:
   status                Show the current configuration
   doctor                Check tools, RAM, disk, base and imported firmware
                         before a build (changes nothing)
+  check                 Self-test the repository: shellcheck and tests/run.sh
+                        (overlay XML, artwork, welcome.tsv, Hubble modules)
+  all [firmware zip]    Everything in order, stopping at the first problem:
+                        setup (if needed), check, doctor, import-fw, build
   clean [all]           Remove work/ (and out/ with "all"; keeps out/odin)
   help                  This text
 
@@ -472,6 +476,8 @@ cmd_doctor()
     if [ "$HUBBLE_SOURCE" = "s26u" ]; then
         if [ -f "$OUT_ROOT/odin/SM-S948B_EUX/.hubble_imported" ]; then
             ok "S26 Ultra beta imported (out/odin/SM-S948B_EUX)"
+        elif [ -n "${HUBBLE_FW_PENDING:-}" ]; then
+            ok "S26 Ultra beta will be imported from $(basename "$HUBBLE_FW_PENDING")"
         else
             bad "S26 Ultra beta not imported; run: ./hubble.sh import-fw <beta zip> SM-S948B EUX"
         fi
@@ -485,6 +491,66 @@ cmd_doctor()
         return 1
     fi
     echo "${C_GRN}Ready to build${C_RST} ($warns warning(s))"
+}
+
+# Repository self-test: shellcheck on every script and tests/run.sh (overlay XML,
+# artwork, welcome.tsv, the Hubble modules on mock APKs). Seconds, offline.
+cmd_check()
+{
+    local rc=0
+    if command -v shellcheck > /dev/null 2>&1; then
+        info "shellcheck..."
+        (cd "$HUBBLE_ROOT" && git ls-files -z '*.sh' | xargs -0 shellcheck -x -S warning) \
+            && info "shellcheck: no warnings" || rc=1
+    else
+        warn "shellcheck not installed (sudo apt install -y shellcheck); skipping it"
+    fi
+    info "tests/run.sh..."
+    "$HUBBLE_ROOT/tests/run.sh" || rc=1
+    [ "$rc" -eq 0 ] || { echo "${C_RED}check failed${C_RST}"; return 1; }
+    info "check passed"
+}
+
+# Everything from a fresh clone to the zip, stopping at the first problem:
+# setup (if base/ is empty) -> check -> doctor -> import-fw (if given) -> build.
+cmd_all()
+{
+    local fw="${1:-}"
+    [ "$#" -le 1 ] || die "usage: ./hubble.sh all [firmware zip|dir]"
+    check_host
+    if [ -n "$fw" ]; then
+        [ -e "$fw" ] || die "not found: $fw"
+        fw="$(cd "$(dirname "$fw")" && pwd -P)/$(basename "$fw")"
+    fi
+
+    info "[1/5] base/"
+    if [ -f "$BASE_DIR/buildenv.sh" ]; then
+        info "base/ already fetched"
+    else
+        cmd_setup
+    fi
+
+    info "[2/5] check"
+    cmd_check || die "fix the check failures above first (they are in the repository, not your PC)"
+
+    info "[3/5] doctor"
+    HUBBLE_FW_PENDING="$fw" cmd_doctor || die "fix the FAIL lines above, then run the same command again"
+
+    info "[4/5] firmware"
+    if [ -z "$fw" ]; then
+        info "no firmware given; using what is already in out/odin/"
+    elif [ "$HUBBLE_SOURCE" = "s26u" ] && [ -f "$OUT_ROOT/odin/SM-S948B_EUX/.hubble_imported" ] \
+            && [ "${HUBBLE_REIMPORT:-false}" != "true" ]; then
+        info "S26 Ultra beta already imported; skipping (HUBBLE_REIMPORT=true to import again)"
+    elif [ "$HUBBLE_SOURCE" = "s26u" ]; then
+        cmd_import_fw "$fw" SM-S948B EUX
+    else
+        cmd_import_fw "$fw"
+    fi
+
+    info "[5/5] build (hours; the first one downloads ~20 GB)"
+    cmd_build
+    info "Done. The flashable zip is in out/ (see docs/BUILDING.md, \"Flash\")."
 }
 
 cmd_clean()
@@ -511,6 +577,8 @@ case "$CMD" in
     inspect-source) cmd_inspect_source "$@" ;;
     status) cmd_status "$@" ;;
     doctor) cmd_doctor "$@" ;;
+    check) cmd_check "$@" ;;
+    all) cmd_all "$@" ;;
     clean) cmd_clean "$@" ;;
     help|-h|--help) cmd_help ;;
     *) die "unknown command: $CMD (./hubble.sh help)" ;;

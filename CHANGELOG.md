@@ -25,6 +25,8 @@
   (`hubble/setupwizard/welcome.tsv`); string found at build time. Tested only on a mock.
 - `./hubble.sh doctor`: checks host, RAM/swap, disk, tools, `base/` and the imported beta
   before a build. `cpio` and `xxd` added to the package list.
+- `./hubble.sh check` (shellcheck + `tests/run.sh`) and `./hubble.sh all [beta zip]`
+  (setup if needed, check, doctor, import-fw, build; stops at the first problem).
 - CI (`.github/workflows/checks.yml`): shellcheck and `tests/run.sh` (offline module tests
   on mock APKs) on every push and pull request.
 - docs/KERNEL.md: the y2slte memory map matches the x1slte in Samsung's own trees (one outer

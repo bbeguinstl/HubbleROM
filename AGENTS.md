@@ -68,14 +68,14 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `patches/base/` | patches applied to base files in `work/` |
 | `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates, branding |
 | `tests/run.sh` | offline checks (XML, images, welcome.tsv, modules on mock APKs); run by CI |
-| `.github/workflows/checks.yml` | CI: shellcheck and `tests/run.sh` on every push and PR |
+| `.github/workflows/checks.yml` | CI: `./hubble.sh check` on every push and PR |
 
 ## Review checklist (for Gemini/Antigravity or any reviewer)
 
 When asked to review a PR or a file, check and report, citing file:line:
 
 1. Does `./hubble.sh prepare` still work from a clean clone (no edits in `base/`)? Do
-   `tests/run.sh` and the Checks workflow pass? A module change needs a test there.
+   `./hubble.sh check` and the Checks workflow pass? A module change needs a test there.
 2. Bash errors: unquoted variables, `set -e` pitfalls in sourced module code, missing
    `|| ABORT`, paths that break with spaces.
 3. Does a module assume a file exists in the source firmware that only exists in the S26+
