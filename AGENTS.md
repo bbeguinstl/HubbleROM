@@ -34,6 +34,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   x1slte config (fork commits up to `4ed9464`, PR to upstream pending, owner opens it); zip on
   `kernel-builds` (`gmkernel/z3s/`). **Built, never booted**; 8 GB RAM map until a z3s FDT is
   read. HubbleROM: `HUBBLE_TARGET=z3s HUBBLE_KERNEL=gmkernel` (default stays `base`).
+- **Kernel changes for any device (including Pincula's z3s work) go to GMKERNEL**, never into
+  HubbleROM (owner's decision, 2026-12-20): see [docs/DEVICES.md](docs/DEVICES.md#kernel-changes-go-to-gmkernel).
 - OTA: own signing key since 2026-12-20 (`./hubble.sh ota key`, kept in `~/.hubble/keys`, never
   in git; `patches/base/0003`); see [docs/OTA.md](docs/OTA.md#signing-key). Signing with the
   real `signapk` is untested.

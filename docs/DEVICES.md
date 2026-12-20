@@ -33,9 +33,30 @@ Never edit `base/` (AGENTS.md rule 1). For one device:
 | Installer hooks | `overlay/target/<codename>/installer/` (the base reads `target/$TARGET_CODENAME/installer`; for the y2slte that is `y2s`) |
 | A fix to a shared module that only one device needs | a `case "$TARGET_CODENAME"` in that module, with a test in `tests/run.sh` |
 | Findings, status, what works, root causes, logs summary | `docs/devices/<device>.md` |
+| **Kernel changes** (DTS, config, drivers) | **not here**: GMKERNEL, see below |
 
 A fix that every Exynos 990 device needs goes in the shared modules instead, so the other
 devices get it too; say so in the device notes.
+
+## Kernel changes go to GMKERNEL
+
+HubbleROM does not carry kernel source or kernel patches. Every kernel change for a device
+(device tree, `<device>.config`, drivers) is committed to GMKERNEL
+([edugrepo1-jpg/GMKERNEL](https://github.com/edugrepo1-jpg/GMKERNEL), branch
+`exynos990-mainline-7`; owner's decision, 2026-12-20):
+
+1. Commit on `exynos990-mainline-7` of the fork
+   [bbeguinstl/GMKERNEL-y2slte](https://github.com/bbeguinstl/GMKERNEL-y2slte) (same branch
+   name, no new branches) and open a pull request to edugrepo1-jpg/GMKERNEL. Once the Claude
+   GitHub App is installed on GMKERNEL, commit there directly.
+2. Keep the shared S20 board shared: a value that only one device has goes in that device's
+   `exynos990-<device>.dts`; a fix for every board goes in `exynos990-hubble-lte-common.dtsi`
+   or the driver, and the `<device>.config` files stay copies of `x1slte.config`.
+3. Build with `./build.sh -m <device>`, put the zip on HubbleROM's `kernel-builds` branch
+   (`gmkernel/<device>/`, with `SHA256SUMS` and a README entry saying built/booted), then point
+   `zz_hubble_kernel` at it (file name and SHA-256) with a test in `tests/run.sh`.
+4. Credit GMKERNEL's people in the commit: Edu (edugrepo1-jpg, repository, r8s), Miguel
+   (miguelbarretoo, x1slte bring-up) and whoever the change builds on.
 
 ## Rules for device maintainers (and their AI assistants)
 

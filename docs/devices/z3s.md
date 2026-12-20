@@ -22,6 +22,9 @@ the public repository is behind his latest work). HubbleROM uses the base's Sams
 instead, so only the system-side fixes carry over. A first reading of that repository is in
 [../PINCULA_PORT_REVIEW.md](../PINCULA_PORT_REVIEW.md).
 
+Kernel changes for the z3s go to GMKERNEL, not to this repository:
+[../DEVICES.md](../DEVICES.md#kernel-changes-go-to-gmkernel).
+
 ## What works
 
 Unknown: fill in after the first HubbleROM build.
