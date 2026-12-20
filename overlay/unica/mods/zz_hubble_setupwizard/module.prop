@@ -1,0 +1,4 @@
+id=hubble_setupwizard
+name=HubbleROM welcome screen
+author=HubbleROM contributors
+description=Shows "Welcome to HubbleROM" on the first screen of the Samsung setup wizard, in every language the app has.
