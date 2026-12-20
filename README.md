@@ -16,6 +16,15 @@ because releases cannot be created from the build session.
 
 ### Builds
 
+- `GMKERNEL-y2slte-4c8a771-modem-spi-defer.zip`: **built, not booted.** Fix for the `dc21c6c-modem-test` log:
+  `cpif_probe()` now returns `-EPROBE_DEFER` while the S5100 boot SPI (`spi16.0`) has not
+  probed yet, undoing its GPIOs, workqueues and notifiers before the retry, so
+  `/dev/umts_boot0` should appear and `cbd`/RIL can start. Also adds the `spi_device_id`
+  table for `cpboot_spi` (no more "has no spi_device_id" warning). Source:
+  https://github.com/bbeguinstl/GMKERNEL-y2slte/tree/4c8a7718e (branch
+  `exynos990-mainline-7`). Built 2026-12-20 with `./build.sh -m y2slte -k -j 4` (sKernelSU);
+  the vendor ABOX audio is still **off** (no sound). Logs: `tools/collect-modem-logs.sh gmkernel`
+  on the ROM branch (they hold the IMEI: share privately).
 - `GMKERNEL-y2slte-dc21c6c-modem-test.zip`: **built, not booted.** Test of the S5123 modem
   (SIM, IMEI, calls, mobile data) for One UI: Samsung's stock `cpif` ported to 7.2 over the
   GEN4 PCIe host. Source: https://github.com/bbeguinstl/GMKERNEL-y2slte/tree/dc21c6c52
