@@ -92,6 +92,10 @@ own device tree from TWRP:
 adb pull /sys/firmware/fdt y2slte.fdt && dtc -I dtb -O dts y2slte.fdt > y2slte-stock.dts
 ```
 
+A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; built, not booted)
+is on the `kernel-builds` branch: `gmkernel/y2slte/GMKERNEL-y2slte-65ad0e5.zip`, with hashes.
+Releases cannot be created from the build session, so the branch stands in for one.
+
 To build it through the slot (the zip flashes `dtbo_lte.img` on SM-G985F, so the dtbo is copied
 under that name):
 
