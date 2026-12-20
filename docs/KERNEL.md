@@ -66,8 +66,8 @@ needed for One UI.)
 
 ### y2slte unification
 
-`hubble/kernel/gmkernel/0001-*.patch` (against `f6bb099`, the branch tip on 2026-12-20; also as four commits on
-bbeguinstl/GMKERNEL-y2slte, branch `exynos990-mainline-7`, for a pull request to GMKERNEL) unifies the y2slte with the x1slte
+Merged in GMKERNEL `exynos990-mainline-7` on 2026-12-20 as four commits (`f117a5f`..`65ad0e5`),
+so no patch is needed any more. It unifies the y2slte with the x1slte
 board, since the stock 4.19 trees of the two differ only in a few values:
 
 - `exynos990-x1slte.dts` moves unchanged into `exynos990-hubble-lte-common.dtsi`. The branch
@@ -90,12 +90,6 @@ own device tree from TWRP:
 
 ```bash
 adb pull /sys/firmware/fdt y2slte.fdt && dtc -I dtb -O dts y2slte.fdt > y2slte-stock.dts
-```
-
-Apply it in the kernel tree:
-
-```bash
-git am --keep-cr ~/HubbleROM/hubble/kernel/gmkernel/0001-*.patch
 ```
 
 To build it through the slot (the zip flashes `dtbo_lte.img` on SM-G985F, so the dtbo is copied
