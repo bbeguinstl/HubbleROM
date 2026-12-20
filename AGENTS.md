@@ -30,6 +30,10 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   (miguelbarretoo) did the x1slte bring-up that the y2slte support follows. The ramdisk fix is
   upstream (`38db4e4`). Miguel's ABOX audio port (`4892cd8`, 2026-12-20) only builds so far
   (DT nodes pending) and only `x1slte.config` enables it; `y2slte.config` needs the same lines.
+- GMKERNEL z3s (2026-12-20): the z3s on the shared S20 board with its own values and the
+  x1slte config (fork commits up to `4ed9464`, PR to upstream pending, owner opens it); zip on
+  `kernel-builds` (`gmkernel/z3s/`). **Built, never booted**; 8 GB RAM map until a z3s FDT is
+  read. HubbleROM: `HUBBLE_TARGET=z3s HUBBLE_KERNEL=gmkernel` (default stays `base`).
 - OTA: own signing key since 2026-12-20 (`./hubble.sh ota key`, kept in `~/.hubble/keys`, never
   in git; `patches/base/0003`); see [docs/OTA.md](docs/OTA.md#signing-key). Signing with the
   real `signapk` is untested.

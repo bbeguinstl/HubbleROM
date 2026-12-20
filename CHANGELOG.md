@@ -47,4 +47,7 @@
   notes; z3s maintained by Pincula. `HUBBLE_KERNEL` defaults to `gmkernel` only on the
   y2slte (`base` elsewhere), the OTA manifest follows the device codename and
   `HUBBLE_OTA_REPO`, the installer options cover the z3s, `doctor` checks the target.
+- GMKERNEL for the z3s: the z3s on GMKERNEL's shared S20 board with its own values and the
+  x1slte fixes (built, never booted; 8 GB of RAM until its memory map is read).
+  `HUBBLE_KERNEL=gmkernel` works on the z3s (dtbo as `dtbo.img`); the default stays `base`.
 - Not built or booted yet.

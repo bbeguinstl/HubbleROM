@@ -107,7 +107,20 @@ check "kernel: cached zip not downloaded again" bash -c "! grep -q Downloading '
 run_module "$KM" "$TMP/kernel-bad.log" "${gmk_env[@]}" HUBBLE_GMKERNEL_SHA256=0000 || true
 check "kernel: wrong SHA-256 aborts" grep -q 'SHA-256 mismatch' "$TMP/kernel-bad.log"
 run_module "$KM" "$TMP/kernel-5g.log" "${gmk_env[@]}" HUBBLE_TARGET=y2s || true
-check "kernel: gmkernel refuses other targets" grep -q 'only has a y2slte build' "$TMP/kernel-5g.log"
+check "kernel: gmkernel refuses other targets" grep -q 'builds for y2slte and z3s only' "$TMP/kernel-5g.log"
+K3="$TMP/gmk3"; mkdir -p "$K3/files/z3s"
+printf 'BOOT3' > "$K3/files/z3s/boot.img"; printf 'DTBO3' > "$K3/files/z3s/dtbo.img"
+(cd "$K3" && zip -q -r "$TMP/gmk3.zip" files)
+rm -rf "$TMP/work/kernel"
+run_module "$KM" "$TMP/kernel-z3s.log" OUT_DIR="$TMP/out3" HUBBLE_KERNEL=gmkernel HUBBLE_TARGET=z3s \
+    TARGET_CODENAME=z3s HUBBLE_GMKERNEL_URL="file://$TMP/gmk3.zip" \
+    HUBBLE_GMKERNEL_SHA256="$(sha256sum "$TMP/gmk3.zip" | cut -d ' ' -f 1)" || true
+check "kernel: z3s boot.img shipped" grep -qx BOOT3 "$TMP/work/kernel/boot.img"
+check "kernel: z3s dtbo shipped as dtbo.img" \
+    bash -c "grep -qx DTBO3 '$TMP/work/kernel/dtbo.img' && [ ! -e '$TMP/work/kernel/dtbo_lte.img' ]"
+check "kernel: z3s warns it never booted" grep -q 'NEVER booted' "$TMP/kernel-z3s.log"
+check "kernel: z3s default URL points at its own build" \
+    grep -q 'HUBBLE_GMK_FILE="z3s/GMKERNEL-z3s-' "$ROOT/overlay/platform/exynos990/patches/zz_hubble_kernel/customize.sh"
 
 # ------------------------------------------------------------ zz_hubble_ota --
 

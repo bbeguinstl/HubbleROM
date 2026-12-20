@@ -1,10 +1,11 @@
 # Kernel slot
 
-HubbleROM ships one of three kernels, chosen with `HUBBLE_KERNEL`:
+HubbleROM ships one of these kernels, chosen with `HUBBLE_KERNEL`:
 
 | Mode | What happens |
 |---|---|
-| `base` (default) | the base `extremekrnl` module clones and builds At30c's Exynos 990 kernel (ExtremeKRNL-based, Android 17 backports, KernelSU-Next) |
+| `gmkernel` (default on the y2slte) | downloads the device's GMKERNEL 7.2 build from the `kernel-builds` branch (y2slte: booted; z3s: built, never booted), checks its SHA-256 and ships it |
+| `base` (default on every other device) | the base `extremekrnl` module clones and builds At30c's Exynos 990 kernel (ExtremeKRNL-based, Android 17 backports, KernelSU-Next) |
 | `prebuilt` | `hubble/kernel/prebuilt/<TARGET_CODENAME>/{boot,dtbo,dtbo_lte}.img` are shipped as-is |
 | `custom` | `HUBBLE_KERNEL_REPO` is cloned into `out/hubble/kernel-src` and built with `HUBBLE_KERNEL_BUILD_CMD` |
 
@@ -159,3 +160,33 @@ local clone that has the patch applied until it is merged upstream. Not tested y
 
 At install time the user can answer "keep the current kernel" (Vol-) to test a kernel that
 was flashed separately.
+
+### z3s (Galaxy S20 Ultra)
+
+Same approach as the y2slte (GMKERNEL fork `bbeguinstl/GMKERNEL-y2slte`, branch
+`exynos990-mainline-7`, PR to upstream by the owner): `exynos990-z3s.dts` now sits on the shared
+S20 board (`exynos990-hubble-lte-common.dtsi`) with the z3s values from the stock 4.19 tree
+(At30c/SSM_990v2BYEXTREME: `exynos990-z3s_common.dtsi`, `exynos9830-hubblez3_input_common.dtsi`,
+`battery_data_hubblez3_22.dtsi`, `exynos9830-z3s_camera.dtsi`):
+
+- hubble3 S6E3HAB panel tables (the driver already has them), 71x159 mm;
+- touch firmware `tsp_sec/y79a_z3.bin`, AFE base 0x0018;
+- 5000 mAh battery and its battery/charger/USB NTC tables;
+- camera IDs 56/117/36/55 (HM1, IMX586, 2L3, GH1; ToF 122 not exposed);
+- 120 Hz HS like the x1slte/y2slte; `z3s.config` is a copy of `x1slte.config`, so it carries
+  every x1slte fix by Miguel (panel DDI flash, OSC/mAFPC, s2idle, battery, USB wakelock, Mali
+  devfreq) and his ABOX audio port (bring-up checkpoint: not working yet on the x1slte either).
+
+In the stock tree the z3s uses the same modem (S5123), PMICs, charger and outer DTB as the
+x1slte/y2slte; the only other differences are the grip sensor and camera regulators, which the
+shared board does not describe.
+
+**RAM:** the S20 Ultra has 12 or 16 GB; the shared board declares the S20's 8 GB, so the kernel
+only uses 8 GB (safe, wasteful). Fix: read `/sys/firmware/fdt` from TWRP on a z3s (as was done
+for the y2slte) and give the z3s its own memory node and `el2-earlymem`.
+
+Build: `./build.sh -m z3s` (built 2026-12-20 from fork commit `4ed9464`, 13 min on 4 cores; boot.img 49006592 bytes). The zip is on `kernel-builds` as
+`gmkernel/z3s/GMKERNEL-z3s-4ed9464.zip`; `HUBBLE_TARGET=z3s HUBBLE_KERNEL=gmkernel` ships it
+(dtbo as `dtbo.img`). **Never booted**: whoever tries it first should keep a stock boot/dtbo
+backup and collect `/sys/fs/pstore/console-ramoops*` if it bootloops.
+
