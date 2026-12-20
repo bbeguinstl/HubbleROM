@@ -99,6 +99,17 @@ COMPLETE_NORMAL_BOOTUP..., `umts_ipc0/1`, `umts_rfs0`, `rmnet0..7`, PDN ioctls).
 `drivers/misc/s5123-cp.c` as the reference for how this hardware is driven on 7.2.
 `s5123-cp` must be off on One UI boards (both bind PCI 144d:a5a5).
 
+Modem DT/config notes:
+- Stock cpif node: `exynos9830-universal9830-cp-s5123-sipc.dtsi` (compatible
+  `samsung,exynos-cp`, GPIOs: cp_pwr_on gpm20-0, nreset_n gpm9-0, cp_ps_hold gpm31-0,
+  ap2cp_wake gpg1-3, cp2ap_wake gpm30-0, dump_noti gpp8-6, pda_active gpm25-0, phone_active
+  gpm28-0; `pci_ch_num = <1>`, `pci_db_addr = <0x14D60000>`, `cpboot_spi_bus_num = <16>`,
+  pktproc v2 at CP 0x28000000). **Set `pktproc_use_hw_iocc = <0>`**: s5123-cp found no IOCC
+  on 7.2 (CP writes don't snoop AP caches; regions must be write-combined).
+- Stock config: EXYNOS_MODEM_IF, SEC_MODEM_S5100, SHM_IPC, BOOT_DEVICE_SPI, LINK_DEVICE_PCIE,
+  CP_PKTPROC_V2, CP_BTL, MODEM_IF_QOS, MODEM_IF_NET_GRO, LINK_DEVICE_PCIE_S2MPU,
+  LINK_DEVICE_PCIE_GPIO_WA, CP_WRESET_WA, SUSPEND_DURING_VOICE_CALL.
+
 Logs from the owner: `tools/collect-modem-logs.sh stock|gmkernel` (HubbleROM) collects dmesg,
 logcat (all + radio), /dev nodes, net, ps, vendor init rc, pci, interrupts. Ask for them; they
 hold the IMEI, never commit them.
