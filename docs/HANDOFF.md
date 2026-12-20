@@ -166,6 +166,12 @@ Plan (in order; tick and commit as you go):
         Expect next: `/dev/umts_boot0`, cbd loading the CP image over SPI, then the GEN4 link
         (`exynos_pcie_host_v1_poweron` shim). That is the next likely failure point.
      Logs the owner sent stay private (they hold the IMEI); never commit them.
+   - **Failed attempt (another AI, 2026-12-20, fork 4c8a7718e5, reverted in a0bffd2b9f):**
+     the "defer probe" fix grew to 10 files / +232 lines, rewrote much of
+     `modem_ctrl_s5100.c` and touched the ABOX audio (`abox.h`, `abox_vss.c`); the kernel no
+     longer booted. Keep the fix minimal: only `link_device.c`, `modem_main.c`,
+     `boot_device_spi.c` (and `modem_ctrl_s5100.c` only to free the GPIO IRQs on defer),
+     never the audio, never DT/config in the same build.
 4. [ ] Owner tests the build (logs: `tools/collect-modem-logs.sh gmkernel`): look for
    `cpif`/`s5100`/`s51xx`/`pcie` in dmesg, `/dev/umts_boot0`, `cbd` in logcat.
 5. [ ] Then Wi-Fi (item 2) and the hotspot.
