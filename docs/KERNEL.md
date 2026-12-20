@@ -113,11 +113,18 @@ and exited, and the kernel panicked ("Attempted to kill init"). Cause: GMKERNEL'
 `build/ramdisk/` holds only `init` and `fstab.exynos990`; git keeps no empty directories, so
 the mount points are missing from a fresh clone (a local tree that still has them would boot,
 which may be why the x1slte does). A rebuild with `mkdir -p
-{debug_ramdisk,dev,metadata,mnt,proc,second_stage_resources,sys,system}` before packing is on
-the `kernel-builds` branch (`-ramdiskfix`); built, not booted. Once it boots, the fix goes to
-GMKERNEL's `build.sh`.
+{debug_ramdisk,dev,metadata,mnt,proc,second_stage_resources,sys,system}` before packing
+(`kernel-builds` branch, `-ramdiskfix`) **booted** on 2026-12-20 on an SM-G985F running Artisan
+(One UI): `uname` reports `7.2.15-y2slte+`. The fix is commit `9b4d9c1` on the owner's fork
+(bbeguinstl/GMKERNEL-y2slte `exynos990-mainline-7`, on top of upstream `e472473`), waiting for
+the PR to GMKERNEL. What works on the y2slte beyond booting is not checked yet.
 
-A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; the first build bootloops, see above)
+Side effect seen on the HyperOS 4 port: after flashing, OrangeFox could not unmount `/vendor`
+and later TWRP could not find `/system_root` (HyperOS repacks `super` with its own layout).
+The kernel zip writes only `boot` and `dtbo`; the way back was a full stock flash, then TWRP,
+Format Data and Artisan.
+
+A test build of `65ad0e5` (TWRP zip, writes boot and dtbo on SM-G985F only; the first build bootloops, the `-ramdiskfix` build boots; see above)
 is on the `kernel-builds` branch: `gmkernel/y2slte/GMKERNEL-y2slte-65ad0e5.zip`, with hashes.
 Releases cannot be created from the build session, so the branch stands in for one.
 
