@@ -1,0 +1,48 @@
+diff -ru a/scripts/internal/build_flashable_zip.sh b/scripts/internal/build_flashable_zip.sh
+--- a/scripts/internal/build_flashable_zip.sh	2026-12-20 16:34:46.293190499 +0000
++++ b/scripts/internal/build_flashable_zip.sh	2026-12-20 16:34:46.305919340 +0000
+@@ -41,6 +41,12 @@
+     PRIVATE_KEY_PATH+="aosp_testkey"
+     PUBLIC_KEY_PATH+="aosp_testkey"
+ fi
++# HubbleROM: the ROM's own key, which hubble.sh copies to security/rom_ota.*
++# from outside the repository (it is never committed), signs instead.
++if [ -f "$SRC_DIR/security/rom_ota.pk8" ] && [ -f "$SRC_DIR/security/rom_ota.x509.pem" ]; then
++    PRIVATE_KEY_PATH="$SRC_DIR/security/rom_ota"
++    PUBLIC_KEY_PATH="$SRC_DIR/security/rom_ota"
++fi
+ PRIVATE_KEY_PATH+=".pk8"
+ PUBLIC_KEY_PATH+=".x509.pem"
+ 
+diff -ru a/scripts/internal/build_full_ota_zip.sh b/scripts/internal/build_full_ota_zip.sh
+--- a/scripts/internal/build_full_ota_zip.sh	2026-12-20 16:34:46.284073563 +0000
++++ b/scripts/internal/build_full_ota_zip.sh	2026-12-20 16:34:46.306015319 +0000
+@@ -16,6 +16,12 @@
+     PRIVATE_KEY_PATH+="aosp_testkey"
+     PUBLIC_KEY_PATH+="aosp_testkey"
+ fi
++# HubbleROM: the ROM's own key, which hubble.sh copies to security/rom_ota.*
++# from outside the repository (it is never committed), signs instead.
++if [ -f "$SRC_DIR/security/rom_ota.pk8" ] && [ -f "$SRC_DIR/security/rom_ota.x509.pem" ]; then
++    PRIVATE_KEY_PATH="$SRC_DIR/security/rom_ota"
++    PUBLIC_KEY_PATH="$SRC_DIR/security/rom_ota"
++fi
+ PRIVATE_KEY_PATH+=".pk8"
+ PUBLIC_KEY_PATH+=".x509.pem"
+ 
+diff -ru a/scripts/internal/build_incremental_ota_zip.sh b/scripts/internal/build_incremental_ota_zip.sh
+--- a/scripts/internal/build_incremental_ota_zip.sh	2026-12-20 16:34:46.288073563 +0000
++++ b/scripts/internal/build_incremental_ota_zip.sh	2026-12-20 16:34:46.304073562 +0000
+@@ -16,6 +16,12 @@
+     PRIVATE_KEY_PATH+="aosp_testkey"
+     PUBLIC_KEY_PATH+="aosp_testkey"
+ fi
++# HubbleROM: the ROM's own key, which hubble.sh copies to security/rom_ota.*
++# from outside the repository (it is never committed), signs instead.
++if [ -f "$SRC_DIR/security/rom_ota.pk8" ] && [ -f "$SRC_DIR/security/rom_ota.x509.pem" ]; then
++    PRIVATE_KEY_PATH="$SRC_DIR/security/rom_ota"
++    PUBLIC_KEY_PATH="$SRC_DIR/security/rom_ota"
++fi
+ PRIVATE_KEY_PATH+=".pk8"
+ PUBLIC_KEY_PATH+=".x509.pem"
+ 

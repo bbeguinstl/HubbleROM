@@ -17,7 +17,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 - The owner's kernel GMKERNEL (Linux 7.2 with Samsung drivers ported) runs the One UI vendor on
   the x1slte. The y2slte unification is merged in GMKERNEL `exynos990-mainline-7`
   (`f117a5f`..`65ad0e5`, 2026-12-20). **Booted** on an SM-G985F (Artisan, One UI) on
-  2026-12-20 with the ramdisk mount-point fix (fork commit `9b4d9c1`, PR to upstream pending); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
+  2026-12-20 with the ramdisk mount-point fix (merged upstream as `38db4e4`); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
   default to `HUBBLE_KERNEL=gmkernel` since 2026-12-20 (owner's decision; on One UI only display,
   touch, battery, suspend and DVFS work, see docs/KERNEL.md); `base` gives a working kernel. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
   for a non-Samsung system.
@@ -27,7 +27,12 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   [docs/BRANDING.md](docs/BRANDING.md), and the setup wizard welcome text
   (`zz_hubble_setupwizard`). Owner's art is in place. Both untested on the real APKs.
 - GMKERNEL people: Edu (edugrepo1-jpg) owns the repository and works on the r8s; Miguel
-  (miguelbarretoo) did the x1slte bring-up that the y2slte support follows.
+  (miguelbarretoo) did the x1slte bring-up that the y2slte support follows. The ramdisk fix is
+  upstream (`38db4e4`). Miguel's ABOX audio port (`4892cd8`, 2026-12-20) only builds so far
+  (DT nodes pending) and only `x1slte.config` enables it; `y2slte.config` needs the same lines.
+- OTA: own signing key since 2026-12-20 (`./hubble.sh ota key`, kept in `~/.hubble/keys`, never
+  in git; `patches/base/0003`); see [docs/OTA.md](docs/OTA.md#signing-key). Signing with the
+  real `signapk` is untested.
 - GMKERNEL changes go to edugrepo1-jpg/GMKERNEL `exynos990-mainline-7`. Until the Claude GitHub
   App is installed there, they go through the owner's temporary fork bbeguinstl/GMKERNEL-y2slte
   (same branch name) and a pull request; the fork is deleted afterwards. Commits: author the

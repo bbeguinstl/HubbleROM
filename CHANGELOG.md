@@ -40,4 +40,7 @@
   on mock APKs) on every push and pull request.
 - docs/KERNEL.md: the y2slte memory map matches the x1slte in Samsung's own trees (one outer
   DTB for every non-r8s board; no board reserves memory).
+- OTA signing key: `./hubble.sh ota key` creates it outside the repository; `prepare` copies
+  it into `work/`, base patch 0003 signs the zips with it and `zz_hubble_ota` puts its
+  certificate in `otacerts.zip`. `ota prepare|upload` refuse the test key; `doctor` warns.
 - Not built or booted yet.

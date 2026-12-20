@@ -64,6 +64,7 @@ LOG_STEP_OUT() { :; }
 ABORT() { echo "ABORT $*"; exit 1; }
 DECODE_APK() { :; }
 SET_PROP() { echo "SET_PROP $*"; }
+SET_METADATA() { echo "SET_METADATA $*"; }
 SET_FLOATING_FEATURE_CONFIG() { echo "SFF $*"; }
 SMALI_PATCH() { sed -i "s/$6/$7/" "$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk/$3"; echo "SMALI $3"; }
 EOF
@@ -116,6 +117,35 @@ check "ota: manifest points at HubbleROM releases" \
     grep -q 'SET_PROP system ro.unica.ota.manifest https://github.com/bbeguinstl/HubbleROM/releases/latest/download/ota-y2s.json' "$TMP/ota.log"
 run_module "$OM" "$TMP/ota-off.log" TARGET_CODENAME=y2s HUBBLE_OTA_MANIFEST_URL= || true
 check "ota: empty URL disables checks" grep -q 'manifest: (disabled)' "$TMP/ota-off.log"
+check "ota: test key warned without a ROM key" grep -q 'no OTA key' "$TMP/ota.log"
+check "ota: otacerts untouched without a ROM key" test ! -e "$TMP/work/system/system/etc/security/otacerts.zip"
+
+# ./hubble.sh ota key, then the module with that key.
+KEYS="$TMP/keys"
+if command -v openssl > /dev/null 2>&1; then
+    check "ota key: created" env HUBBLE_OTA_KEY_DIR="$KEYS" "$ROOT/hubble.sh" ota key
+    check "ota key: pk8 is PKCS#8 DER" openssl pkey -inform DER -in "$KEYS/hubble_ota.pk8" -noout
+    check "ota key: certificate is RSA 4096" \
+        sh -c "openssl x509 -in '$KEYS/hubble_ota.x509.pem' -noout -text | grep -q '4096 bit'"
+    check "ota key: private key not world-readable" test "$(stat -c %a "$KEYS/hubble_ota.pk8")" = 600
+    fp1=$(sha256sum "$KEYS/hubble_ota.pk8")
+    env HUBBLE_OTA_KEY_DIR="$KEYS" "$ROOT/hubble.sh" ota key > /dev/null 2>&1
+    check "ota key: second run keeps the key" test "$(sha256sum "$KEYS/hubble_ota.pk8")" = "$fp1"
+    check "ota key: refused inside the repository" \
+        sh -c "! env HUBBLE_OTA_KEY_DIR='$ROOT/out/testkeys' '$ROOT/hubble.sh' ota key > /dev/null 2>&1"
+    mkdir -p "$TMP/src/security"
+    cp "$KEYS/hubble_ota.pk8" "$TMP/src/security/rom_ota.pk8"
+    cp "$KEYS/hubble_ota.x509.pem" "$TMP/src/security/rom_ota.x509.pem"
+    run_module "$OM" "$TMP/ota-key.log" TARGET_CODENAME=y2s || true
+    oc="$TMP/work/system/system/etc/security/otacerts.zip"
+    check "ota: otacerts.zip holds the ROM certificate" \
+        sh -c "unzip -p '$oc' rom_ota.x509.pem | cmp -s - '$KEYS/hubble_ota.x509.pem'"
+    check "ota: otacerts.zip metadata set" grep -q 'SET_METADATA system system/etc/security/otacerts.zip' "$TMP/ota-key.log"
+    check "ota: no test-key warning with a ROM key" sh -c "! grep -q 'no OTA key' '$TMP/ota-key.log'"
+    rm -rf "$TMP/src/security" "$TMP/work/system"
+else
+    echo "skip ota key tests (no openssl)"
+fi
 
 # ------------------------------------------------------- zz_hubble_settings --
 

@@ -71,9 +71,20 @@ to re-download that firmware from Samsung (not even with `make_rom --force`; see
 The S26+ donor (SM-S947B) and the S20+ firmware (SM-G985F) are stable releases: the build
 downloads them from Samsung by itself.
 
-## 5. Check, then build
+## 5. OTA signing key (once)
 
-The short way: one command does steps 3 to 5 in order and stops at the first problem.
+```bash
+./hubble.sh ota key
+```
+
+Creates HubbleROM's update signing key in `~/.hubble/keys`, outside the repository. Back that
+folder up privately (never GitHub): phones only accept updates signed with the key their
+build shipped with. Without a key the build still works but signs with the public test key
+(`doctor` warns). Details: [OTA.md](OTA.md#signing-key).
+
+## 6. Check, then build
+
+The short way: one command does steps 3, 4 and 6 in order and stops at the first problem.
 
 ```bash
 ./hubble.sh all ~/Downloads/beta3ZZLCs948b.zip
@@ -123,7 +134,7 @@ HUBBLE_KERNEL=prebuilt ./hubble.sh build
 
 Skips the (slow) kernel build and ships the images in `hubble/kernel/prebuilt/y2s/`.
 
-## 6. After the first extraction
+## 7. After the first extraction
 
 ```bash
 ./hubble.sh inspect-source
@@ -136,7 +147,7 @@ Skips the (slow) kernel build and ships the images in `hubble/kernel/prebuilt/y2
 Compare the printed values with `hubble/sources/s26u.sh` and review the ESSI/QSSI file lists
 in `out/hubble/ssi-diff/` (see [PORTING_NOTES.md](PORTING_NOTES.md)). Commit what you fix.
 
-## 7. Installing
+## 8. Installing
 
 1. Back up everything. Bootloader unlocked, a recent TWRP or OrangeFox for the y2slte.
 2. Format data the first time you come from another ROM (Samsung encryption).

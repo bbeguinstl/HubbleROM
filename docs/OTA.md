@@ -26,7 +26,34 @@ Full and incremental packages are supported; `make_rom -i` builds incrementals.
   Without it a HubbleROM phone would follow the base's releases. `HUBBLE_OTA_MANIFEST_URL`
   overrides it (empty disables checks); `HUBBLE_OTA_REPO` changes the repository.
 - `./hubble.sh ota prepare|upload|publish <tag>`: the base's `scripts/fota_release.py`, with
-  `--repo` set to HubbleROM.
+  `--repo` set to HubbleROM. `prepare` and `upload` refuse to run without HubbleROM's own key
+  (`HUBBLE_OTA_ALLOW_TESTKEY=true` overrides, for tests only).
+- Own signing key (see "Signing key" below): `./hubble.sh ota key`, `patches/base/0003` and
+  `zz_hubble_ota`.
+
+## Signing key
+
+The app only installs zips signed by a key listed in `otacerts.zip`. The base uses the public
+AOSP test key there (anyone could sign a package the phones accept), so HubbleROM has its own:
+
+```bash
+./hubble.sh ota key
+```
+
+- Creates `hubble_ota.pk8` (RSA 4096, PKCS#8 DER) and `hubble_ota.x509.pem` in
+  `~/.hubble/keys` (`HUBBLE_OTA_KEY_DIR` changes it; inside the repository is refused). It
+  never replaces an existing key.
+- **Back up that folder privately** (a USB stick, a password manager; never GitHub). Phones
+  only accept updates signed with the key their build shipped with: with the key lost, every
+  user has to flash the next build by hand; with the key leaked, anyone can push an update
+  to them.
+- On every `./hubble.sh prepare`/`build` the key is copied to `work/security/rom_ota.*`
+  (`work/` is not in git). `patches/base/0003` makes the base's zip builders (flashable,
+  full OTA, incremental) sign with it, and `zz_hubble_ota` puts its certificate in
+  `otacerts.zip` in place of the test key. Without a key everything falls back to the test
+  key with a warning, as before.
+- Build with the key from the first public build on; a build with the test key cannot take
+  updates signed with the HubbleROM key (flash the next one by hand).
 
 ## Publishing an update (on the PC, `gh` logged in)
 
@@ -50,12 +77,11 @@ Write the changelog in `work/changelog.txt` before `prepare` (`# title`, `- item
 
 1. ~~Public releases~~: done, the repository is public since 2026-12-20, so phones can
    download release files without a login.
-2. **Signing.** The app only installs zips signed by the key in `otacerts.zip`. Outside an
-   official build that is the public AOSP test key, so anyone could sign a package the app
-   accepts. HubbleROM needs its own key: private key kept off the repository (never commit
-   it), certificate in the overlay, and the base's signing step pointed at it. To do.
+2. ~~Signing~~: done 2026-12-20 (`./hubble.sh ota key`, above). The owner creates the key on
+   the PC once and backs it up.
 3. **Releases cannot be created from the Claude session** (the proxy refuses), so publishing
    is always done from the PC.
 
-Status: module and command built and tested offline (`tests/run.sh`); no OTA published or
-installed with HubbleROM yet.
+Status: module, commands and key creation tested offline (`tests/run.sh`: key format,
+otacerts.zip content); `patches/base/0003` checked to apply on the base. Signing a real zip
+with `signapk` and installing an OTA are untested: no HubbleROM build or OTA yet.

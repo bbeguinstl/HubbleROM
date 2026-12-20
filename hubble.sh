@@ -47,6 +47,9 @@ if [ -z "${HUBBLE_OTA_MANIFEST_URL+set}" ]; then
 else
     export HUBBLE_OTA_MANIFEST_URL
 fi
+# HubbleROM's OTA signing key (hubble_ota.pk8 + hubble_ota.x509.pem), made by
+# "./hubble.sh ota key". Kept outside the repository; never commit it.
+HUBBLE_OTA_KEY_DIR="${HUBBLE_OTA_KEY_DIR:-$HOME/.hubble/keys}"
 
 # ---------------------------------------------------------------- helpers ---
 
@@ -109,6 +112,8 @@ Commands:
                         (overlay XML, artwork, welcome.tsv, Hubble modules)
   all [firmware zip]    Everything in order, stopping at the first problem:
                         setup (if needed), check, doctor, import-fw, build
+  ota key               Create HubbleROM's OTA signing key in
+                        $HUBBLE_OTA_KEY_DIR (once; back it up)
   ota prepare|upload|publish <tag>
                         Publish an update for the ROM updater to
                         $HUBBLE_OTA_REPO releases (docs/OTA.md)
@@ -186,6 +191,16 @@ cmd_prepare()
             patch -d "$WORK_TREE" -p1 --forward --no-backup-if-mismatch -s < "$p" \
                 || die "patch failed: $p (base/ moved? see docs/UPDATING_BASE.md)"
         done
+    fi
+
+    # OTA key: zips are signed with it and its certificate goes in otacerts.zip
+    # (patches/base/0003, zz_hubble_ota). Copied fresh on every assembly.
+    if ota_key_present; then
+        install -m 600 "$HUBBLE_OTA_KEY_DIR/hubble_ota.pk8" "$WORK_TREE/security/rom_ota.pk8"
+        install -m 644 "$HUBBLE_OTA_KEY_DIR/hubble_ota.x509.pem" "$WORK_TREE/security/rom_ota.x509.pem"
+        info "  signing with the HubbleROM OTA key ($(ota_key_fingerprint))"
+    else
+        warn "no OTA key in $HUBBLE_OTA_KEY_DIR: signing with the public AOSP test key (./hubble.sh ota key)"
     fi
 
     # Kernel selection: the base integration builds the kernel from source.
@@ -490,6 +505,11 @@ cmd_doctor()
             bad "HUBBLE_KERNEL=gmkernel needs curl: sudo apt install -y curl"
         fi
     fi
+    if ota_key_present; then
+        ok "HubbleROM OTA key ($HUBBLE_OTA_KEY_DIR)"
+    else
+        meh "no OTA key; zips are signed with the public test key (./hubble.sh ota key, then back it up)"
+    fi
     if [ -f "$LOCAL_ENV" ]; then ok "hubble.local.env present"
     else meh "no hubble.local.env; defaults are used (cp hubble.local.env.example hubble.local.env)"; fi
     if [ "$HUBBLE_SOURCE" = "s26u" ]; then
@@ -572,13 +592,66 @@ cmd_all()
     info "Done. The flashable zip is in out/ (see docs/BUILDING.md, \"Flash\")."
 }
 
+ota_key_present()
+{
+    [ -f "$HUBBLE_OTA_KEY_DIR/hubble_ota.pk8" ] && [ -f "$HUBBLE_OTA_KEY_DIR/hubble_ota.x509.pem" ]
+}
+
+ota_key_fingerprint()
+{
+    openssl x509 -in "$HUBBLE_OTA_KEY_DIR/hubble_ota.x509.pem" -noout -fingerprint -sha256 2> /dev/null \
+        | sed 's/^.*=//' || echo "unreadable certificate"
+}
+
+# Creates the OTA signing key once: RSA 4096, the format signapk takes (PKCS#8
+# DER private key, X.509 PEM certificate). Refuses to replace an existing key:
+# phones only accept updates signed with the key their build shipped with.
+cmd_ota_key()
+{
+    need_cmd openssl
+    if ota_key_present; then
+        info "OTA key already exists in $HUBBLE_OTA_KEY_DIR ($(ota_key_fingerprint)); not replacing it"
+        return 0
+    fi
+    [ ! -e "$HUBBLE_OTA_KEY_DIR/hubble_ota.pk8" ] && [ ! -e "$HUBBLE_OTA_KEY_DIR/hubble_ota.x509.pem" ] \
+        || die "half a key in $HUBBLE_OTA_KEY_DIR; restore it from your backup or remove it"
+    case "$HUBBLE_OTA_KEY_DIR/" in
+        "$HUBBLE_ROOT"/*) die "HUBBLE_OTA_KEY_DIR is inside the repository; keep the key outside it" ;;
+    esac
+    mkdir -p "$HUBBLE_OTA_KEY_DIR"
+    chmod 700 "$HUBBLE_OTA_KEY_DIR"
+    local tmp
+    tmp="$(mktemp -d "$HUBBLE_OTA_KEY_DIR/.new.XXXXXX")"
+    (
+        umask 077
+        openssl genrsa -out "$tmp/key.pem" 4096 2> /dev/null &&
+        openssl req -new -x509 -sha256 -days 10950 -key "$tmp/key.pem" \
+            -subj "/O=HubbleROM/CN=HubbleROM OTA" -out "$tmp/hubble_ota.x509.pem" &&
+        openssl pkcs8 -topk8 -nocrypt -inform PEM -outform DER \
+            -in "$tmp/key.pem" -out "$tmp/hubble_ota.pk8"
+    ) || { rm -rf "$tmp"; die "openssl failed to create the key"; }
+    mv "$tmp/hubble_ota.pk8" "$tmp/hubble_ota.x509.pem" "$HUBBLE_OTA_KEY_DIR/"
+    rm -rf "$tmp"
+    info "OTA key created in $HUBBLE_OTA_KEY_DIR ($(ota_key_fingerprint))"
+    warn "back up $HUBBLE_OTA_KEY_DIR somewhere safe and private (not GitHub)."
+    warn "if it is lost, phones running your builds can no longer take your OTAs."
+}
+
 # Publishes an OTA with the base's scripts/fota_release.py, to HubbleROM's
 # releases instead of the base author's. Runs on the user's PC (gh logged in).
 cmd_ota()
 {
     local sub="${1:-}"
     [ -n "$sub" ] && shift
+    if [ "$sub" = "key" ]; then
+        cmd_ota_key
+        return
+    fi
     check_base
+    if [ "$sub" = "prepare" ] || [ "$sub" = "upload" ]; then
+        ota_key_present || [ "${HUBBLE_OTA_ALLOW_TESTKEY:-false}" = "true" ] \
+            || die "no OTA key: anyone can sign test-key updates. Run ./hubble.sh ota key and rebuild (HUBBLE_OTA_ALLOW_TESTKEY=true overrides)"
+    fi
     [ -x "$WORK_TREE/scripts/fota_release.py" ] || die "work/ not assembled or no scripts/fota_release.py; run ./hubble.sh prepare"
     case "$sub" in
         prepare) (cd "$WORK_TREE" && ./scripts/fota_release.py prepare --repo "$HUBBLE_OTA_REPO" "$@") ;;
@@ -588,7 +661,7 @@ cmd_ota()
             need_cmd gh
             gh release edit "$1" -R "$HUBBLE_OTA_REPO" --draft=false --latest
             ;;
-        *) die "usage: ./hubble.sh ota prepare|upload|publish <tag> (docs/OTA.md)" ;;
+        *) die "usage: ./hubble.sh ota key|prepare|upload|publish <tag> (docs/OTA.md)" ;;
     esac
 }
 

@@ -73,7 +73,8 @@ Guia completo (dependências, WSL2, disco, RAM): [docs/BUILDING.md](docs/BUILDIN
 
 A ROM se atualiza pelo app **Atualização de software** da Samsung, como na ShitStockMod do
 At30c (o sistema vem da base): ele busca as releases da HubbleROM, baixa e instala pelo TWRP.
-Ainda falta deixar as releases públicas e criar a chave de assinatura própria; veja
+As atualizações são assinadas com a chave própria da HubbleROM, criada uma vez com
+`./hubble.sh ota key` e guardada fora do repositório (faça backup!). Veja
 [docs/OTA.md](docs/OTA.md).
 
 ## Opções
