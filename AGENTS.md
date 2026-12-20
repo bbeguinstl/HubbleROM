@@ -71,6 +71,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `overlay/` | files placed over the base tree in `work/` |
 | `patches/base/` | patches applied to base files in `work/` |
 | `docs/` | building, porting notes, kernel, mainline vendor plan, roadmap, base updates, branding |
+| `docs/PINCULA_PORT_REVIEW.md` | fixes from Pincula's z3s One UI 9.5 port worth porting (not ported yet) |
 | `docs/OTA.md` | OTA updates (base's FotaAgent updater pointed at HubbleROM releases) |
 | `tests/run.sh` | offline checks (XML, images, welcome.tsv, modules on mock APKs); run by CI |
 | `.github/workflows/checks.yml` | CI: `./hubble.sh check` on every push and PR |
