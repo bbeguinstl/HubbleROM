@@ -117,7 +117,12 @@ which may be why the x1slte does). A rebuild with `mkdir -p
 (`kernel-builds` branch, `-ramdiskfix`) **booted** on 2026-12-20 on an SM-G985F running Artisan
 (One UI): `uname` reports `7.2.15-y2slte+`. The fix is commit `9b4d9c1` on the owner's fork
 (bbeguinstl/GMKERNEL-y2slte `exynos990-mainline-7`, on top of upstream `e472473`), waiting for
-the PR to GMKERNEL. What works on the y2slte beyond booting is not checked yet.
+the PR to GMKERNEL. On One UI (Artisan) the same things work as on the x1slte (display,
+120 Hz, touch, battery, suspend, DVFS); IMEI/modem, Wi-Fi and the torch do not. That is
+expected, not a y2slte fault: GMKERNEL's Wi-Fi (ath11k), modem (`s5123-cp`) and torch
+(`rt8547` LED class) work under VibeOS's Linux userspace (GMKERNEL README), while One UI's RIL,
+Wi-Fi HAL and camera flash HAL expect Samsung's own driver interfaces. So GMKERNEL is not
+usable as a daily kernel on One UI yet; HubbleROM keeps `HUBBLE_KERNEL=base` by default.
 
 Side effect seen on the HyperOS 4 port: after flashing, OrangeFox could not unmount `/vendor`
 and later TWRP could not find `/system_root` (HyperOS repacks `super` with its own layout).
