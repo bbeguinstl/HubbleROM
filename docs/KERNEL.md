@@ -129,7 +129,7 @@ Samsung's own driver interfaces. Fixing that is joint kernel + ROM work.
 HubbleROM nevertheless defaults to this kernel (`HUBBLE_KERNEL=gmkernel`, owner's decision,
 2026-12-20), so the ROM and the kernel are brought up together. `HUBBLE_KERNEL=base` builds a
 ROM with the base's Samsung kernel, where the hardware works. `gmkernel` downloads the booted
-build from the `kernel-builds` branch (through `gh` while the repository is private), checks its
+build from the `kernel-builds` branch (falls back to `gh` if the plain download fails), checks its
 SHA-256 and ships its `boot.img` and its dtbo as `dtbo_lte.img` (y2slte only).
 
 Side effect seen on the HyperOS 4 port: after flashing, OrangeFox could not unmount `/vendor`

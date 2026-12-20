@@ -48,10 +48,8 @@ Write the changelog in `work/changelog.txt` before `prepare` (`# title`, `- item
 
 ## Before the first real OTA (not done yet)
 
-1. **The releases must be public.** The phone downloads without a login. HubbleROM is a
-   private repository today, so its release files return 404 to the phone. Either make the
-   repository public or publish to a separate public repository (`HUBBLE_OTA_REPO=...`,
-   then build so the manifest URL follows).
+1. ~~Public releases~~: done, the repository is public since 2026-12-20, so phones can
+   download release files without a login.
 2. **Signing.** The app only installs zips signed by the key in `otacerts.zip`. Outside an
    official build that is the public AOSP test key, so anyone could sign a package the app
    accepts. HubbleROM needs its own key: private key kept off the repository (never commit
