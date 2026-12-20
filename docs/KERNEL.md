@@ -67,7 +67,7 @@ needed for One UI.)
 ### y2slte unification
 
 `hubble/kernel/gmkernel/0001-*.patch` (against `f6bb099`, the branch tip on 2026-12-20; also as four commits on
-bbeguinstl/GMKERNEL-y2slte, branch `y2slte-unify`, for a pull request to GMKERNEL) unifies the y2slte with the x1slte
+bbeguinstl/GMKERNEL-y2slte, branch `exynos990-mainline-7`, for a pull request to GMKERNEL) unifies the y2slte with the x1slte
 board, since the stock 4.19 trees of the two differ only in a few values:
 
 - `exynos990-x1slte.dts` moves unchanged into `exynos990-hubble-lte-common.dtsi`. The branch
