@@ -15,4 +15,8 @@
 - docs/MAINLINE_PLAN.md: phased plan (M0–M5) for a mainline vendor on GMKERNEL.
 - GMKERNEL y2slte unification patch (`hubble/kernel/gmkernel/`); KERNEL.md corrected: the
   x1slte config runs the One UI vendor.
+- Hubble Settings (`zz_hubble_settings`): UN1CA Settings rebranded (logo, banner, icon,
+  names; UN1CA mark kept as credit), About phone shows the source device (Galaxy S26 Ultra,
+  SM-S948B; `HUBBLE_ABOUT_DEVICE=real` to turn off), artwork in Software information.
+  Placeholder art; sizes in docs/BRANDING.md. Tested only against a mock SecSettings.
 - Not built or booted yet.

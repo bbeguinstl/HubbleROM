@@ -23,6 +23,7 @@ HUBBLE_SOURCE_SSI="qssi"
 
 # 2. Imported firmware (model/CSC/version from ./hubble.sh import-fw).
 HUBBLE_SOURCE_MODEL="SM-S948B"
+HUBBLE_SOURCE_NAME="Galaxy S26 Ultra"   # About phone (zz_hubble_settings)
 HUBBLE_SOURCE_CSC="EUX"
 HUBBLE_SOURCE_VERSION=""
 if [ -f "${OUT_DIR:-$SRC_DIR/out}/hubble/source-$HUBBLE_SOURCE_MODEL.env" ]; then

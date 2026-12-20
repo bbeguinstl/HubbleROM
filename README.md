@@ -70,6 +70,7 @@ Guia completo (dependências, WSL2, disco, RAM): [docs/BUILDING.md](docs/BUILDIN
 | `HUBBLE_SOURCE` | `s26u` (One UI 9.5 beta), `base` (One UI 9 da base) | `s26u` |
 | `HUBBLE_KERNEL` | `base`, `prebuilt`, `custom` ([docs/KERNEL.md](docs/KERNEL.md)) | `base` |
 | `HUBBLE_DEBLOAT` | `light` (lista da base), `full` (+ `hubble/debloat/full.list`) | `light` |
+| `HUBBLE_ABOUT_DEVICE` | `source` ("Sobre o telefone" mostra Galaxy S26 Ultra / SM-S948B), `real` (Galaxy S20+ / SM-G985F); ver docs/BRANDING.md | `source` |
 
 Coloque as escolhas em `hubble.local.env` (modelo em `hubble.local.env.example`).
 

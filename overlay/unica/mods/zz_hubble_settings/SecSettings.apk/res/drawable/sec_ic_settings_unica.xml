@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HubbleROM: Hubble Settings icon (a ringed planet) in the Samsung 28dp
+     dashboard style. Replaces the UN1CA icon of the same name. -->
+<vector android:height="28.0dp" android:width="28.0dp" android:viewportWidth="28.0" android:viewportHeight="28.0"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <path android:fillColor="@color/sec_dashboard_unica_color" android:pathData="M14,14m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" android:fillType="evenOdd" />
+    <group android:rotation="-20.0" android:pivotX="14.0" android:pivotY="14.0">
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.4" android:pathData="M5,14a9,3 0,1 1,18 0" />
+        <path android:fillColor="#ffffff" android:pathData="M14,14m-4.6,0a4.6,4.6 0,1 1,9.2 0a4.6,4.6 0,1 1,-9.2 0" />
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.4" android:pathData="M23,14a9,3 0,1 1,-18 0" />
+    </group>
+    <path android:fillColor="@color/sec_dashboard_layer_color" android:pathData="M14,14m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" android:fillType="evenOdd" />
+</vector>
