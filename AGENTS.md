@@ -16,7 +16,8 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   installer transform). **No real build or boot yet.**
 - The owner's kernel GMKERNEL (Linux 7.2 with Samsung drivers ported) runs the One UI vendor on
   the x1slte. The y2slte unification is merged in GMKERNEL `exynos990-mainline-7`
-  (`f117a5f`..`65ad0e5`, 2026-12-20; builds, not booted); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
+  (`f117a5f`..`65ad0e5`, 2026-12-20). **Booted** on an SM-G985F (Artisan, One UI) on
+  2026-12-20 with the ramdisk mount-point fix (fork commit `9b4d9c1`, PR to upstream pending); see [docs/KERNEL.md](docs/KERNEL.md#y2slte-unification). One UI builds
   still default to `HUBBLE_KERNEL=base`. [docs/MAINLINE_PLAN.md](docs/MAINLINE_PLAN.md) is only
   for a non-Samsung system.
 - **Owner's priority (2026-12-19): the kernel first.** Bring GMKERNEL up on the y2slte, then
