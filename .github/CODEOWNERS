@@ -4,3 +4,4 @@
 # z3s (Galaxy S20 Ultra): Pincula maintains it (docs/DEVICES.md).
 /overlay/target/z3s/      @PinculaS20 @bbeguinstl
 /docs/devices/z3s.md      @PinculaS20 @bbeguinstl
+/hubble/kernel/gmkernel/z3s/ @PinculaS20 @bbeguinstl

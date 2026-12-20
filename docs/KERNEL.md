@@ -5,11 +5,12 @@ HubbleROM ships one of these kernels, chosen with `HUBBLE_KERNEL`:
 | Mode | What happens |
 |---|---|
 | `gmkernel` (default on the y2slte) | downloads the device's GMKERNEL 7.2 build from the `kernel-builds` branch (y2slte: booted; z3s: built, never booted), checks its SHA-256 and ships it |
+| `gmkernel-src` | clones GMKERNEL (`HUBBLE_GMKERNEL_REPO`, `HUBBLE_GMKERNEL_BRANCH`) into `out/hubble/gmkernel-src`, applies `hubble/kernel/gmkernel/<device>/*.patch` with `git am`, builds with `./build.sh -m <device>` and ships it. For maintainers' kernel changes before they reach GMKERNEL ([DEVICES.md](DEVICES.md#kernel-changes-here-first-then-gmkernel)). `HUBBLE_GMKERNEL_SYNC=false` builds the last fetched tree offline |
 | `base` (default on every other device) | the base `extremekrnl` module clones and builds At30c's Exynos 990 kernel (ExtremeKRNL-based, Android 17 backports, KernelSU-Next) |
 | `prebuilt` | `hubble/kernel/prebuilt/<TARGET_CODENAME>/{boot,dtbo,dtbo_lte}.img` are shipped as-is |
 | `custom` | `HUBBLE_KERNEL_REPO` is cloned into `out/hubble/kernel-src` and built with `HUBBLE_KERNEL_BUILD_CMD` |
 
-For `prebuilt` and `custom`, `./hubble.sh prepare` disables the base `extremekrnl` module
+For every mode but `base`, `./hubble.sh prepare` disables the base `extremekrnl` module
 (it would spend an hour building a kernel that is then replaced).
 Implementation: `overlay/platform/exynos990/patches/zz_hubble_kernel/customize.sh`.
 

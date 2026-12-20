@@ -50,4 +50,7 @@
 - GMKERNEL for the z3s: the z3s on GMKERNEL's shared S20 board with its own values and the
   x1slte fixes (built, never booted; 8 GB of RAM until its memory map is read).
   `HUBBLE_KERNEL=gmkernel` works on the z3s (dtbo as `dtbo.img`); the default stays `base`.
+- `HUBBLE_KERNEL=gmkernel-src`: builds GMKERNEL from source with the device maintainers'
+  kernel patches (`hubble/kernel/gmkernel/<device>/`); the owner sends them to GMKERNEL
+  afterwards (docs/DEVICES.md). `doctor` checks the kernel build tools.
 - Not built or booted yet.

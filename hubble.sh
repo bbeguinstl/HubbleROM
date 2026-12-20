@@ -125,9 +125,10 @@ Configuration (environment or hubble.local.env):
   HUBBLE_SOURCE   source firmware profile        (now: $HUBBLE_SOURCE)
                   s26u = Galaxy S26 Ultra One UI 9.5 beta (default)
                   base = whatever base/ uses (S26+ One UI 9, known-good)
-  HUBBLE_KERNEL   gmkernel | base | prebuilt | custom (now: $HUBBLE_KERNEL)
+  HUBBLE_KERNEL   gmkernel | gmkernel-src | base | prebuilt | custom (now: $HUBBLE_KERNEL)
                   gmkernel = Linux 7.2 that boots One UI on the y2slte
                   (only display, touch, battery, suspend, DVFS work); base = base kernel
+                  gmkernel-src = build GMKERNEL with hubble/kernel/gmkernel/<device>/*.patch
                   default: gmkernel on y2slte, base on other devices
   HUBBLE_DEBLOAT  light (base list) | full       (now: $HUBBLE_DEBLOAT)
   HUBBLE_ABOUT_DEVICE  source | real  About phone shows the source device
@@ -504,6 +505,17 @@ cmd_doctor()
             ok "curl (downloads GMKERNEL 7.2 from the kernel-builds branch)"
         else
             bad "HUBBLE_KERNEL=gmkernel needs curl: sudo apt install -y curl"
+        fi
+    fi
+    if [ "$HUBBLE_KERNEL" = "gmkernel-src" ]; then
+        local kmiss="" ktool
+        for ktool in aarch64-linux-gnu-gcc bc bison flex make python3 cpio; do
+            command -v "$ktool" > /dev/null 2>&1 || kmiss="$kmiss $ktool"
+        done
+        if [ -z "$kmiss" ]; then
+            ok "kernel build tools (HUBBLE_KERNEL=gmkernel-src)"
+        else
+            bad "HUBBLE_KERNEL=gmkernel-src misses:$kmiss; run: sudo apt install -y gcc-aarch64-linux-gnu bc bison flex make python3 cpio libssl-dev libelf-dev"
         fi
     fi
     if ota_key_present; then

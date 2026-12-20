@@ -6,6 +6,12 @@
 #             its boot.img and dtbo. y2slte: the build that booted on an
 #             SM-G985F, dtbo as dtbo_lte.img (LTE only). z3s: built, never
 #             booted; dtbo as dtbo.img.
+#   gmkernel-src
+#             build GMKERNEL from source: clone HUBBLE_GMKERNEL_REPO
+#             (HUBBLE_GMKERNEL_BRANCH), apply the device maintainers' kernel
+#             patches from hubble/kernel/gmkernel/<HUBBLE_TARGET>/*.patch with
+#             git am, run ./build.sh -m <HUBBLE_TARGET> and ship the images.
+#             The patches are later sent to GMKERNEL (docs/DEVICES.md).
 #   base      the base tree's extremekrnl module builds it (this module does
 #             nothing)
 #   prebuilt  copy hubble/kernel/prebuilt/<TARGET_CODENAME>/{boot,dtbo,dtbo_lte}.img
@@ -86,6 +92,51 @@ case "$HUBBLE_KERNEL" in
         HUBBLE_INSTALL_KERNEL_IMAGES "$HUBBLE_GMK_DIR/img"
         unset HUBBLE_GMK_DIR HUBBLE_GMK_ZIP
         ;;
+    gmkernel-src)
+        [ -n "$HUBBLE_GMK_DTBO" ] || ABORT "HubbleROM: GMKERNEL has a HubbleROM board for y2slte and z3s only (target ${HUBBLE_TARGET:-?})"
+        HUBBLE_GMK_REPO="${HUBBLE_GMKERNEL_REPO:-https://github.com/edugrepo1-jpg/GMKERNEL}"
+        HUBBLE_GMK_BRANCH="${HUBBLE_GMKERNEL_BRANCH:-exynos990-mainline-7}"
+        HUBBLE_GMK_SRC="$OUT_DIR/hubble/gmkernel-src"
+        HUBBLE_GMK_PATCHES="$SRC_DIR/hubble/kernel/gmkernel/$HUBBLE_TARGET"
+        if [ ! -d "$HUBBLE_GMK_SRC/.git" ]; then
+            rm -rf "$HUBBLE_GMK_SRC"
+            LOG "- Cloning GMKERNEL $HUBBLE_GMK_BRANCH from $HUBBLE_GMK_REPO"
+            git clone -q --depth 50 -b "$HUBBLE_GMK_BRANCH" "$HUBBLE_GMK_REPO" "$HUBBLE_GMK_SRC" \
+                || ABORT "HubbleROM: GMKERNEL clone failed ($HUBBLE_GMK_REPO)"
+            git -C "$HUBBLE_GMK_SRC" rev-parse HEAD > "$HUBBLE_GMK_SRC/.git/hubble-base"
+        elif [ "${HUBBLE_GMKERNEL_SYNC:-true}" = "true" ]; then
+            git -C "$HUBBLE_GMK_SRC" fetch -q --depth 50 origin "$HUBBLE_GMK_BRANCH" \
+                || ABORT "HubbleROM: GMKERNEL fetch failed (HUBBLE_GMKERNEL_SYNC=false builds the last fetched tree)"
+            git -C "$HUBBLE_GMK_SRC" rev-parse FETCH_HEAD > "$HUBBLE_GMK_SRC/.git/hubble-base"
+        fi
+        # Start from the fetched branch every time, so patches are never applied twice.
+        git -C "$HUBBLE_GMK_SRC" am --abort > /dev/null 2>&1 || true
+        git -C "$HUBBLE_GMK_SRC" reset -q --hard "$(cat "$HUBBLE_GMK_SRC/.git/hubble-base")" \
+            || ABORT "HubbleROM: cannot reset the GMKERNEL tree (remove out/hubble/gmkernel-src)"
+        git -C "$HUBBLE_GMK_SRC" clean -qfdx -e build/out -e out
+        LOG "- GMKERNEL $HUBBLE_GMK_BRANCH at $(git -C "$HUBBLE_GMK_SRC" rev-parse --short HEAD)"
+        if compgen -G "$HUBBLE_GMK_PATCHES/*.patch" > /dev/null; then
+            for HUBBLE_GMK_P in "$HUBBLE_GMK_PATCHES"/*.patch; do
+                LOG "- Applying kernel patch ${HUBBLE_GMK_P//$SRC_DIR\//}"
+                GIT_COMMITTER_NAME=HubbleROM GIT_COMMITTER_EMAIL=build@hubblerom.invalid \
+                    git -C "$HUBBLE_GMK_SRC" am -q --keep-cr "$HUBBLE_GMK_P" \
+                    || { git -C "$HUBBLE_GMK_SRC" am --abort > /dev/null 2>&1; ABORT "HubbleROM: kernel patch does not apply on GMKERNEL $HUBBLE_GMK_BRANCH: ${HUBBLE_GMK_P//$SRC_DIR\//} (rebase it, or it is already upstream: remove it)"; }
+            done
+        else
+            LOG "- No kernel patches for $HUBBLE_TARGET (hubble/kernel/gmkernel/$HUBBLE_TARGET/)"
+        fi
+        LOG "- Building GMKERNEL for $HUBBLE_TARGET (./build.sh -m $HUBBLE_TARGET --no-zip)"
+        (cd "$HUBBLE_GMK_SRC" && ./build.sh -m "$HUBBLE_TARGET" --no-zip) \
+            || ABORT "HubbleROM: GMKERNEL build failed (log above)"
+        HUBBLE_GMK_DIR="$OUT_DIR/hubble/gmkernel-src-img"
+        rm -rf "$HUBBLE_GMK_DIR"; mkdir -p "$HUBBLE_GMK_DIR"
+        cp "$HUBBLE_GMK_SRC/build/out/$HUBBLE_TARGET/boot.img" "$HUBBLE_GMK_DIR/boot.img" \
+            && cp "$HUBBLE_GMK_SRC/build/out/$HUBBLE_TARGET/dtbo.img" "$HUBBLE_GMK_DIR/$HUBBLE_GMK_DTBO" \
+            || ABORT "HubbleROM: GMKERNEL build left no boot.img/dtbo.img"
+        LOGW "HubbleROM: kernel GMKERNEL 7.2 built from source with the HubbleROM kernel patches ($HUBBLE_TARGET); see docs/DEVICES.md"
+        HUBBLE_INSTALL_KERNEL_IMAGES "$HUBBLE_GMK_DIR"
+        unset HUBBLE_GMK_REPO HUBBLE_GMK_BRANCH HUBBLE_GMK_SRC HUBBLE_GMK_PATCHES HUBBLE_GMK_P HUBBLE_GMK_DIR
+        ;;
     base)
         LOG "- Kernel: base (extremekrnl)"
         ;;
@@ -112,7 +163,7 @@ case "$HUBBLE_KERNEL" in
         unset HUBBLE_KERNEL_DIR
         ;;
     *)
-        ABORT "HubbleROM: unknown HUBBLE_KERNEL \"$HUBBLE_KERNEL\" (gmkernel|base|prebuilt|custom)"
+        ABORT "HubbleROM: unknown HUBBLE_KERNEL \"$HUBBLE_KERNEL\" (gmkernel|gmkernel-src|base|prebuilt|custom)"
         ;;
 esac
 unset -f HUBBLE_INSTALL_KERNEL_IMAGES

@@ -122,6 +122,52 @@ check "kernel: z3s warns it never booted" grep -q 'NEVER booted' "$TMP/kernel-z3
 check "kernel: z3s default URL points at its own build" \
     grep -q 'HUBBLE_GMK_FILE="z3s/GMKERNEL-z3s-' "$ROOT/overlay/platform/exynos990/patches/zz_hubble_kernel/customize.sh"
 
+# gmkernel-src: a fake GMKERNEL repo whose build.sh puts its files in the images.
+G="$TMP/fakegmk"; mkdir -p "$G"
+git -C "$G" init -q -b exynos990-mainline-7
+printf 'v1\n' > "$G/version"
+cat > "$G/build.sh" << 'EOF'
+#!/bin/bash
+set -e
+[ "$1" = -m ] && [ "$3" = --no-zip ] || exit 2
+mkdir -p "build/out/$2"
+cat version > "build/out/$2/boot.img"
+printf 'DTBO-%s' "$2" > "build/out/$2/dtbo.img"
+EOF
+chmod +x "$G/build.sh"
+git -C "$G" add -A
+git -C "$G" -c user.name=Edu -c user.email=edu@example.invalid commit -q -m base
+GP="$TMP/src/hubble/kernel/gmkernel/z3s"; mkdir -p "$GP"
+git -C "$G" checkout -q -b pincula
+printf 'v1\npincula\n' > "$G/version"
+git -C "$G" -c user.name=Pincula -c user.email=pincula@example.invalid commit -q -am "z3s: fix"
+git -C "$G" format-patch -q -1 -o "$GP"
+git -C "$G" checkout -q exynos990-mainline-7
+gsrc_env=(OUT_DIR="$TMP/out4" HUBBLE_KERNEL=gmkernel-src HUBBLE_TARGET=z3s TARGET_CODENAME=z3s
+    HUBBLE_GMKERNEL_REPO="$G")
+rm -rf "$TMP/work/kernel"
+for pass_no in 1 2; do
+    log="$TMP/kernel-src$pass_no.log"
+    if run_module "$KM" "$log" "${gsrc_env[@]}" && ! grep -q ABORT "$log"; then
+        pass "kernel: gmkernel-src run $pass_no"
+    else
+        fail "kernel: gmkernel-src run $pass_no"; sed 's/^/     /' "$log"
+    fi
+    check "kernel: gmkernel-src run $pass_no applies the patch once" \
+        test "$(cat "$TMP/work/kernel/boot.img")" = "$(printf 'v1\npincula')"
+done
+check "kernel: gmkernel-src keeps the patch author" \
+    test "$(git -C "$TMP/out4/hubble/gmkernel-src" log -1 --format=%an)" = Pincula
+check "kernel: gmkernel-src ships dtbo.img for the z3s" grep -qx DTBO-z3s "$TMP/work/kernel/dtbo.img"
+printf 'v2\n' > "$G/version"
+git -C "$G" -c user.name=Edu -c user.email=edu@example.invalid commit -q -am "upstream moves"
+run_module "$KM" "$TMP/kernel-src-bad.log" "${gsrc_env[@]}" || true
+check "kernel: gmkernel-src aborts on a patch that no longer applies" \
+    grep -q 'kernel patch does not apply' "$TMP/kernel-src-bad.log"
+run_module "$KM" "$TMP/kernel-src-5g.log" "${gsrc_env[@]}" HUBBLE_TARGET=y2s || true
+check "kernel: gmkernel-src refuses boards GMKERNEL lacks" grep -q 'y2slte and z3s only' "$TMP/kernel-src-5g.log"
+rm -rf "$GP"
+
 # ------------------------------------------------------------ zz_hubble_ota --
 
 OM="$ROOT/overlay/unica/mods/zz_hubble_ota"

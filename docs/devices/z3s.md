@@ -13,6 +13,8 @@ Build: `HUBBLE_TARGET=z3s ./hubble.sh all <beta zip>` (kernel: base). See
   **Built, never booted.** Only 8 GB of RAM are used until someone reads the z3s's
   `/sys/firmware/fdt` from TWRP and sends it (that file fixes the memory map). If it
   bootloops: TWRP, `adb pull /sys/fs/pstore/`, and restore the backed-up boot/dtbo.
+- `gmkernel-src` (`HUBBLE_KERNEL=gmkernel-src`): the same kernel built from GMKERNEL's source
+  with the patches in `hubble/kernel/gmkernel/z3s/`. Use it to test kernel changes.
 
 ## Background
 
@@ -22,8 +24,9 @@ the public repository is behind his latest work). HubbleROM uses the base's Sams
 instead, so only the system-side fixes carry over. A first reading of that repository is in
 [../PINCULA_PORT_REVIEW.md](../PINCULA_PORT_REVIEW.md).
 
-Kernel changes for the z3s go to GMKERNEL, not to this repository:
-[../DEVICES.md](../DEVICES.md#kernel-changes-go-to-gmkernel).
+Kernel changes for the z3s: patches in `hubble/kernel/gmkernel/z3s/`, built with
+`HUBBLE_KERNEL=gmkernel-src`; the owner then sends them to GMKERNEL:
+[../DEVICES.md](../DEVICES.md#kernel-changes-here-first-then-gmkernel).
 
 ## What works
 

@@ -34,8 +34,11 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
   x1slte config (fork commits up to `4ed9464`, PR to upstream pending, owner opens it); zip on
   `kernel-builds` (`gmkernel/z3s/`). **Built, never booted**; 8 GB RAM map until a z3s FDT is
   read. HubbleROM: `HUBBLE_TARGET=z3s HUBBLE_KERNEL=gmkernel` (default stays `base`).
-- **Kernel changes for any device (including Pincula's z3s work) go to GMKERNEL**, never into
-  HubbleROM (owner's decision, 2026-12-20): see [docs/DEVICES.md](docs/DEVICES.md#kernel-changes-go-to-gmkernel).
+- **Kernel changes by device maintainers** (Pincula has no access to GMKERNEL) go into
+  HubbleROM as `hubble/kernel/gmkernel/<device>/*.patch`, built with `HUBBLE_KERNEL=gmkernel-src`.
+  The owner/Claude then `git am` them to GMKERNEL through the fork, keeping their author, and
+  delete them here once the prebuilt is updated (owner's decision, 2026-12-20): see
+  [docs/DEVICES.md](docs/DEVICES.md#kernel-changes-here-first-then-gmkernel).
 - OTA: own signing key since 2026-12-20 (`./hubble.sh ota key`, kept in `~/.hubble/keys`, never
   in git; `patches/base/0003`); see [docs/OTA.md](docs/OTA.md#signing-key). Signing with the
   real `signapk` is untested.
@@ -80,7 +83,7 @@ Owner: bbeguinstl. See [README.md](README.md) for the layout and
 | `hubble.sh` | entry point (`./hubble.sh help`) |
 | `hubble/sources/` | source firmware profiles (`s26u`, `base`), chosen with `HUBBLE_SOURCE` |
 | `hubble/ssi/` | QSSI→ESSI import/remove lists |
-| `hubble/kernel/` | prebuilt kernel slot |
+| `hubble/kernel/` | prebuilt kernel slot; `gmkernel/<device>/*.patch` = maintainers' kernel patches waiting for GMKERNEL |
 | `hubble/installer/` | recovery-side install options and the updater-script transform |
 | `hubble/debloat/` | extra debloat list |
 | `hubble/setupwizard/` | setup wizard welcome translations |
