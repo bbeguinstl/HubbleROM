@@ -129,7 +129,7 @@ printf 'v1\n' > "$G/version"
 cat > "$G/build.sh" << 'EOF'
 #!/bin/bash
 set -e
-[ "$1" = -m ] && [ "$3" = --no-zip ] || exit 2
+[ "$1" = -m ] && [ "$3" = -k ] && [ "$4" = --no-zip ] || exit 2
 mkdir -p "build/out/$2"
 cat version > "build/out/$2/boot.img"
 printf 'DTBO-%s' "$2" > "build/out/$2/dtbo.img"

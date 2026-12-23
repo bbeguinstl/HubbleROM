@@ -1,0 +1,1325 @@
+From 49a3b5ee53583862ba7f2cce0cd461c934dcf23d Mon Sep 17 00:00:00 2001
+From: bbeguinstl <263244280+bbeguinstl@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 19:12:53 +0000
+Subject: [PATCH 2/3] soc: samsung: cpif: build on Linux 7.2, drive it through
+ the GEN4 host
+
+Port the stock 4.19 cpif to 7.2 so One UI's RIL gets the ABI it expects
+(/dev/umts_boot0, its ioctls, rmnet*).
+
+- cpif_compat.h, force-included: old timer/hrtimer/gpio/strncpy APIs,
+  of_get_named_gpio(), dcache maintenance, dbg_snapshot/ACPM stubs.
+- timespec -> timespec64, strlcpy -> strscpy, set_fs() gone,
+  proc_ops, pde_data, void remove callbacks, dummy netdevs allocated
+  with alloc_netdev_dummy(), reserved-mem node_init ops.
+- No napi_get_current() on mainline: deliver rx without GRO for now.
+- skb->priomark (Samsung only) -> skb->mark for the high-priority queue.
+- exynos-pci-{noti,ctrl}.h: Samsung's PCIe host API, implemented in
+  pcie-exynos990-gen4.c over the existing link on/off code.
+
+Built only (drivers/soc/samsung/cpif, drivers/pci/controller/dwc).
+Not booted.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Jkt9W574UsWRQEHaB1yRHB
+---
+ .../pci/controller/dwc/pcie-exynos990-gen4.c  | 184 +++++++++++++++++-
+ drivers/soc/samsung/Kconfig                   |   2 +
+ drivers/soc/samsung/Makefile                  |   3 +
+ drivers/soc/samsung/cpif/Kconfig              |  28 +--
+ drivers/soc/samsung/cpif/Makefile             |   4 +-
+ drivers/soc/samsung/cpif/boot_device_spi.c    |   3 +-
+ drivers/soc/samsung/cpif/bootdump_io_device.c |   8 +-
+ drivers/soc/samsung/cpif/cpif_compat.h        |  92 +++++++++
+ .../soc/samsung/cpif/cpif_tethering_info.c    |   4 +-
+ drivers/soc/samsung/cpif/ipc_io_device.c      |   6 +-
+ drivers/soc/samsung/cpif/link_device.c        |  25 +--
+ drivers/soc/samsung/cpif/link_device_memory.h |   6 +-
+ .../samsung/cpif/link_device_memory_legacy.c  |   2 +-
+ drivers/soc/samsung/cpif/link_rx_pktproc.c    |   8 +-
+ drivers/soc/samsung/cpif/link_rx_pktproc.h    |   2 +-
+ drivers/soc/samsung/cpif/mbim_io_device.c     |   6 +-
+ drivers/soc/samsung/cpif/modem_ctrl_s5000ap.c |   2 +-
+ drivers/soc/samsung/cpif/modem_ctrl_s5100.c   |   3 +-
+ drivers/soc/samsung/cpif/modem_io_device.c    |  10 +-
+ drivers/soc/samsung/cpif/modem_main.c         |   8 +-
+ drivers/soc/samsung/cpif/modem_notifier.c     |   2 +-
+ drivers/soc/samsung/cpif/modem_prj.h          |   2 +-
+ drivers/soc/samsung/cpif/modem_utils.c        |  39 +---
+ drivers/soc/samsung/cpif/modem_utils.h        |   6 +-
+ drivers/soc/samsung/cpif/net_io_device.c      |  15 +-
+ drivers/soc/samsung/cpif/s51xx_pcie.c         |  11 +-
+ drivers/soc/samsung/cpif/s51xx_pcie.h         |   3 -
+ drivers/soc/samsung/cpif/shm_ipc.c            |  14 +-
+ include/linux/exynos-pci-ctrl.h               |  34 ++++
+ include/linux/exynos-pci-noti.h               |  47 +++++
+ 30 files changed, 461 insertions(+), 118 deletions(-)
+ create mode 100644 drivers/soc/samsung/cpif/cpif_compat.h
+ create mode 100644 include/linux/exynos-pci-ctrl.h
+ create mode 100644 include/linux/exynos-pci-noti.h
+
+diff --git a/drivers/pci/controller/dwc/pcie-exynos990-gen4.c b/drivers/pci/controller/dwc/pcie-exynos990-gen4.c
+index 0c4cf2c29..b87614778 100644
+--- a/drivers/pci/controller/dwc/pcie-exynos990-gen4.c
++++ b/drivers/pci/controller/dwc/pcie-exynos990-gen4.c
+@@ -35,6 +35,9 @@
+ #include <linux/of_reserved_mem.h>
+ #include <linux/pci.h>
+ #include <linux/pcie-exynos990-gen4.h>
++#include <linux/exynos-pci-ctrl.h>
++#include <linux/exynos-pci-noti.h>
++#include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/regmap.h>
+ #include <linux/sizes.h>
+@@ -101,6 +104,7 @@
+ #define S2MPU_AP_RW		3
+ 
+ static int stage;
++static struct exynos990_gen4 *gen4_cur;
+ module_param(stage, int, 0644);
+ MODULE_PARM_DESC(stage, "0 = do nothing (default), 1 = PHY config only, 2 = full link-up, "
+ 		 "3 = one link try, dump and leave the controller powered on failure");
+@@ -643,6 +647,178 @@ static void gen4_s2mpu_grant(struct device *dev)
+ 	}
+ }
+ 
++/*
++ * Samsung's PCIe host API for the stock cpif (One UI's modem driver), channel 1 only.
++ *
++ * Stock powers the modem's link up when the CP's bootloader wants it
++ * (exynos_pcie_host_v1_poweron) and down for L2 (poweroff). Here the first power-on binds
++ * this driver (stage 2: link-up and bus scan, so the S5123 endpoint appears and cpif's
++ * s51xx_pcie driver probes); later ones bring back a link exynos990_gen4_link_off() took
++ * down. cpif saves and restores the endpoint's config space around them, as on stock.
++ */
++static struct exynos_pcie_register_event *gen4_event;
++static DEFINE_MUTEX(gen4_api_lock);
++
++static struct pci_dev *gen4_api_ep(void)
++{
++	return pci_get_device(PCI_VENDOR_ID_SAMSUNG, 0xa5a5, NULL);
++}
++
++static int gen4_api_bind(void)
++{
++	struct platform_device *pdev;
++	struct device_node *np;
++	int ret;
++
++	np = of_find_compatible_node(NULL, NULL, "samsung,exynos990-pcie-gen4");
++	if (!np)
++		return -ENODEV;
++	pdev = of_find_device_by_node(np);
++	of_node_put(np);
++	if (!pdev)
++		return -ENODEV;
++	if (stage < 2)
++		stage = 2;
++	ret = device_attach(&pdev->dev);
++	put_device(&pdev->dev);
++	if (ret < 0)
++		return ret;
++	return gen4_cur ? 0 : -EIO;
++}
++
++int exynos_pcie_host_v1_poweron(int ch_num)
++{
++	struct pci_dev *ep;
++	int ret;
++
++	mutex_lock(&gen4_api_lock);
++	if (!gen4_cur) {
++		ret = gen4_api_bind();
++		goto out;
++	}
++	ep = gen4_api_ep();
++	if (!ep) {
++		ret = -ENODEV;
++		goto out;
++	}
++	ret = exynos990_gen4_link_on(ep);
++	pci_dev_put(ep);
++out:
++	mutex_unlock(&gen4_api_lock);
++	if (ret)
++		pr_err("exynos990-pcie-gen4: power-on for ch%d failed (%d)\n", ch_num, ret);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_host_v1_poweron);
++
++int exynos_pcie_host_v1_poweroff(int ch_num)
++{
++	struct pci_dev *ep;
++	int ret = 0;
++
++	mutex_lock(&gen4_api_lock);
++	ep = gen4_cur ? gen4_api_ep() : NULL;
++	if (ep) {
++		ret = exynos990_gen4_link_off(ep);
++		pci_dev_put(ep);
++	}
++	mutex_unlock(&gen4_api_lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_host_v1_poweroff);
++
++/* 1 while the link is up, as stock's exynos_pcie_rc_chk_link_status() */
++int exynos_pcie_rc_chk_link_status(int ch_num)
++{
++	struct exynos990_gen4 *g = gen4_cur;
++
++	return g && !g->link_off && gen4_link_up(&g->pci) ? 1 : 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_chk_link_status);
++
++/* No L1 substates on this channel yet (see the top) */
++int exynos_pcie_rc_l1ss_ctrl(int enable, int id)
++{
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_l1ss_ctrl);
++
++int exynos_pcie_host_v1_l1ss_ctrl(int enable, int id)
++{
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_host_v1_l1ss_ctrl);
++
++/* Completion-timeout recovery is not implemented: never "in recovery" */
++bool exynos_pcie_rc_get_cpl_timeout_state(int ch_num)
++{
++	return false;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_get_cpl_timeout_state);
++
++void exynos_pcie_rc_set_cpl_timeout_state(int ch_num, bool recovery)
++{
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_set_cpl_timeout_state);
++
++void exynos_pcie_set_ready_cto_recovery(int ch_num)
++{
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_set_ready_cto_recovery);
++
++/* stock: on = PERST# released (line high) */
++void exynos_pcie_set_perst_gpio(int ch_num, bool on)
++{
++	struct exynos990_gen4 *g = gen4_cur;
++
++	if (g)
++		gpiod_set_value_cansleep(g->perst, on ? 0 : 1);
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_set_perst_gpio);
++
++/* Only CP_BTL (the CP's backtrace log window) uses it; not supported */
++int exynos_pcie_rc_set_outbound_atu(int ch_num, u32 target_addr, u32 offset, u32 size)
++{
++	return -EOPNOTSUPP;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_set_outbound_atu);
++
++int exynos_pcie_rc_set_affinity(int ch_num, int affinity)
++{
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_set_affinity);
++
++/* The link trains on both lanes; no lane change (see the top) */
++int exynos_pcie_rc_lanechange(int ch_num, int lane)
++{
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_lanechange);
++
++void exynos_pcie_rc_register_dump(int ch_num)
++{
++	if (gen4_cur)
++		gen4_dump(gen4_cur);
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_rc_register_dump);
++
++/* Kept for a later link-down report; nothing raises an event yet */
++int exynos_pcie_host_v1_register_event(struct exynos_pcie_register_event *reg)
++{
++	gen4_event = reg;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_host_v1_register_event);
++
++int exynos_pcie_host_v1_deregister_event(struct exynos_pcie_register_event *reg)
++{
++	if (gen4_event == reg)
++		gen4_event = NULL;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pcie_host_v1_deregister_event);
++
+ static int gen4_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -703,13 +879,19 @@ static int gen4_probe(struct platform_device *pdev)
+ 
+ 	gen4_s2mpu_grant(dev);
+ 
+-	return dw_pcie_host_init(&g->pci.pp);
++	ret = dw_pcie_host_init(&g->pci.pp);
++	if (ret)
++		return ret;
++	gen4_cur = g;
++	return 0;
+ }
+ 
+ static void gen4_remove(struct platform_device *pdev)
+ {
+ 	struct exynos990_gen4 *g = platform_get_drvdata(pdev);
+ 
++	if (gen4_cur == g)
++		gen4_cur = NULL;
+ 	dw_pcie_host_deinit(&g->pci.pp);
+ }
+ 
+diff --git a/drivers/soc/samsung/Kconfig b/drivers/soc/samsung/Kconfig
+index bfbc5f254..7214671d7 100644
+--- a/drivers/soc/samsung/Kconfig
++++ b/drivers/soc/samsung/Kconfig
+@@ -92,4 +92,6 @@ config EXYNOS990_SSP
+ 	  /dev/ssp for the Exynos 990 TEE keymaster and strongbox, which boot
+ 	  the secure processor through it. Without it keystore2 never gets
+ 	  its shared HMAC parameters.
++source "drivers/soc/samsung/cpif/Kconfig"
++
+ endif
+diff --git a/drivers/soc/samsung/Makefile b/drivers/soc/samsung/Makefile
+index 55c212306..dc316b778 100644
+--- a/drivers/soc/samsung/Makefile
++++ b/drivers/soc/samsung/Makefile
+@@ -19,3 +19,6 @@ obj-$(CONFIG_EXYNOS_REGULATOR_COUPLER) += exynos-regulator-coupler.o
+ obj-$(CONFIG_SAMSUNG_PM_CHECK)	+= s3c-pm-check.o
+ 
+ obj-$(CONFIG_EXYNOS990_SSP)	+= exynos990-ssp.o
++
++# Samsung cpif: the S5123 modem interface One UI's cbd and rild use (stock 4.19 driver)
++obj-$(CONFIG_EXYNOS_MODEM_IF)	+= cpif/
+diff --git a/drivers/soc/samsung/cpif/Kconfig b/drivers/soc/samsung/cpif/Kconfig
+index 9d49d3396..7e3e1edb9 100644
+--- a/drivers/soc/samsung/cpif/Kconfig
++++ b/drivers/soc/samsung/cpif/Kconfig
+@@ -1,7 +1,7 @@
+ menuconfig EXYNOS_MODEM_IF
+ 	bool "Samsung Mobile CP Interface"
+ 	default n
+-	---help---
++	help
+ 	  Samsung Dual Modem Interface Driver
+ 
+ if EXYNOS_MODEM_IF
+@@ -110,26 +110,26 @@ config HW_REV_DETECT
+ config MODEM_IF_QOS
+ 	bool "Implement QoS for sbd"
+ 	default n
+-	---help---
++	help
+ 	  This enables QoS for SBD model
+ 
+ config MODEM_IF_LEGACY_QOS
+ 	bool "Implement QoS for legacy buffer"
+ 	default n
+-	---help---
++	help
+ 	  This enables QoS for legacy buffer model
+ 
+ config MODEM_IF_NET_GRO
+ 	bool "enable GRO feature"
+ 	default n
+-	---help---
++	help
+ 	 This enables GRO(Generic Receive Offload) feature
+ 
+ config SUSPEND_DURING_VOICE_CALL
+ 	bool "control wake_lock by voice call start/end notification"
+ 	depends on LINK_DEVICE_PCIE
+ 	default n
+-	---help---
++	help
+ 	  This enables AP suspend during PCM over PCIE
+ 
+ config CACHED_LEGACY_RAW_RX_BUFFER
+@@ -139,59 +139,59 @@ config CACHED_LEGACY_RAW_RX_BUFFER
+ config CPIF_TP_MONITOR
+ 	bool "Support CP network throughput monitor"
+ 	default n
+-	---help---
++	help
+ 	  This enables CP network throughput monitor
+ 
+ config LINK_DEVICE_PCIE_S2MPU
+ 	bool "Use PCIE S2MPU"
+ 	depends on LINK_DEVICE_PCIE
+ 	default n
+-	---help---
++	help
+ 	  Gate some addresses AP and CP shared
+ 
+ config CPIF_CHECK_SJTAG_STATUS
+ 	bool "Check secure JTAG status to disable CP memory dump"
+ 	default n
+-	---help---
++	help
+ 	  Check secure JTAG status to disable CP memory dump
+ 
+ config CP_LCD_NOTIFIER
+ 	bool "Enable LCD notifier for CP"
+ 	default n
+-	---help---
++	help
+ 	  This enables LCD notifier for CP
+ 
+ config CP_PKTPROC_PERF_TEST
+ 	bool "Enable pktproc performance test"
+ 	depends on CP_PKTPROC || CP_PKTPROC_V2
+ 	default n
+-	---help---
++	help
+ 	  Test pktproc on AP side
+ 
+ config LINK_DEVICE_PCIE_GPIO_WA
+ 	bool "Workaround for discarded GPIOs"
+ 	depends on LINK_DEVICE_PCIE
+ 	default n
+-	---help---
++	help
+ 	  Use a GPIO for the other purpose instead
+ 
+ config CP_GRO_EXCEPTION
+ 	bool "Disable GRO for clat tethering case"
+ 	default n
+-	---help---
++	help
+ 	  Disable GRO for clat packets when usb tethering is enabled
+ 
+ config CP_JUMBO_4K_WA
+ 	bool "Enable 4K jumbo frames for pktproc"
+ 	default n
+-	---help---
++	help
+ 	  enable 4K jumbo frames for pktproc
+ 
+ config CP_WRESET_WA
+         bool "CP warm reset WA due to WRSTBI disabled"
+         depends on LINK_DEVICE_PCIE
+         default n
+-        ---help---
++        help
+           CP warm reset WA
+ 
+ endmenu
+diff --git a/drivers/soc/samsung/cpif/Makefile b/drivers/soc/samsung/cpif/Makefile
+index d31b0c571..19e4e2df9 100644
+--- a/drivers/soc/samsung/cpif/Makefile
++++ b/drivers/soc/samsung/cpif/Makefile
+@@ -1,7 +1,9 @@
+ # Makefile of modem_v1
+ ccflags-y += -Wformat
++# GMKERNEL: compatibility with Linux 7.2
++ccflags-y += -include $(srctree)/drivers/soc/samsung/cpif/cpif_compat.h
+ 
+-EXTRA_CFLAGS += -Idrivers/soc/samsung/cpif \
++ccflags-y += -I$(srctree)/drivers/soc/samsung/cpif \
+ 		-DCONFIG_OPTION_REGION=\"$(PROJECT_REGION)\"
+ 
+ obj-$(CONFIG_MCU_IPC) += mcu_ipc.o
+diff --git a/drivers/soc/samsung/cpif/boot_device_spi.c b/drivers/soc/samsung/cpif/boot_device_spi.c
+index 7bb03f33f..42ca95fd2 100644
+--- a/drivers/soc/samsung/cpif/boot_device_spi.c
++++ b/drivers/soc/samsung/cpif/boot_device_spi.c
+@@ -149,13 +149,12 @@ static int cpboot_spi_probe(struct spi_device *spi)
+ 	return ret;
+ }
+ 
+-static int cpboot_spi_remove(struct spi_device *spi)
++static void cpboot_spi_remove(struct spi_device *spi)
+ {
+ 	struct cpboot_spi *cpboot = spi_get_drvdata(spi);
+ 
+ 	mutex_destroy(&cpboot->lock);
+ 
+-	return 0;
+ }
+ 
+ static const struct of_device_id cpboot_spi_dt_match[] = {
+diff --git a/drivers/soc/samsung/cpif/bootdump_io_device.c b/drivers/soc/samsung/cpif/bootdump_io_device.c
+index b6ebab340..62478afe2 100644
+--- a/drivers/soc/samsung/cpif/bootdump_io_device.c
++++ b/drivers/soc/samsung/cpif/bootdump_io_device.c
+@@ -413,7 +413,7 @@ static long bootdump_ioctl(struct file *filp, unsigned int cmd, unsigned long ar
+ 	case IOCTL_GET_CPIF_VERSION:
+ 		mif_info("%s: IOCTL_GET_CPIF_VERSION\n", iod->name);
+ 
+-		strncpy(version.string, get_cpif_driver_version(), sizeof(version.string) - 1);
++		strscpy(version.string, get_cpif_driver_version(), sizeof(version.string));
+ 		ret = copy_to_user((void __user *)arg, &version, sizeof(version));
+ 		if (ret) {
+ 			mif_err("copy_to_user() error:%d\n", ret);
+@@ -457,12 +457,12 @@ static ssize_t bootdump_write(struct file *filp, const char __user *data,
+ 	/* 64bit prevent */
+ 	unsigned int cnt = (unsigned int)count;
+ #ifdef DEBUG_MODEM_IF
+-	struct timespec ts;
++	struct timespec64 ts;
+ #endif
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the timestamp */
+-	getnstimeofday(&ts);
++	ktime_get_real_ts64(&ts);
+ #endif
+ 
+ 	if (iod->format <= IPC_RFS && iod->ch == 0)
+@@ -542,7 +542,7 @@ static ssize_t bootdump_write(struct file *filp, const char __user *data,
+ 
+ #ifdef DEBUG_MODEM_IF
+ 		/* Copy the timestamp to the skb */
+-		memcpy(&skbpriv(skb)->ts, &ts, sizeof(struct timespec));
++		memcpy(&skbpriv(skb)->ts, &ts, sizeof(struct timespec64));
+ #endif
+ #ifdef DEBUG_MODEM_IF_IODEV_TX
+ 		mif_pkt(iod->ch, "IOD-TX", skb);
+diff --git a/drivers/soc/samsung/cpif/cpif_compat.h b/drivers/soc/samsung/cpif/cpif_compat.h
+new file mode 100644
+index 000000000..665d29add
+--- /dev/null
++++ b/drivers/soc/samsung/cpif/cpif_compat.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * GMKERNEL: what the stock 4.19 cpif expects from its kernel, on Linux 7.2.
++ * Force-included into every cpif file (see Makefile).
++ */
++#ifndef __CPIF_COMPAT_H__
++#define __CPIF_COMPAT_H__
++
++#include <linux/device.h>
++#include <linux/err.h>
++#include <linux/gpio.h>
++#include <linux/gpio/driver.h>
++#include <linux/of.h>
++#include <linux/string.h>
++#include <asm/cacheflush.h>
++
++/* arm64 renamed __inval_dcache_area(addr, size) to dcache_inval_poc(start, end) */
++#define __inval_dcache_area(addr, size) \
++	dcache_inval_poc((unsigned long)(addr), (unsigned long)(addr) + (size))
++
++/*
++ * of_get_named_gpio() is gone. cpif keeps legacy GPIO numbers, and its DT uses Samsung's
++ * property names (gpio_ap2cp_cp_pwr_on = <&gpm20 0 0x1>): resolve the phandle's chip and
++ * add the pin (the first cell on Exynos pin controllers) to the chip's base.
++ */
++static inline int of_get_named_gpio(const struct device_node *np, const char *propname,
++				    int index)
++{
++	struct of_phandle_args args;
++	struct gpio_device *gdev;
++	int base, ret;
++
++	ret = of_parse_phandle_with_args(np, propname, "#gpio-cells", index, &args);
++	if (ret)
++		return ret;
++	gdev = gpio_device_find_by_fwnode(of_fwnode_handle(args.np));
++	of_node_put(args.np);
++	if (!gdev)
++		return -EPROBE_DEFER;
++	base = gpio_device_get_base(gdev);
++	gpio_device_put(gdev);
++	return base + args.args[0];
++}
++
++/* Samsung's debug-snapshot is not in this kernel */
++#define dbg_snapshot_get_sjtag_status()			0
++#define dbg_snapshot_get_dpm_status()			0
++#define dbg_snapshot_add_bl_item_info(name, paddr, size)	do { } while (0)
++
++#include <linux/hrtimer.h>
++#include <linux/sched/clock.h>
++#include <linux/timer.h>
++#include <net/gro.h>
++
++/* strncpy() is gone from 7.2; keep its exact semantics (pad, no forced NUL) */
++static inline char *cpif_strncpy(char *dst, const char *src, size_t n)
++{
++	size_t len = strnlen(src, n);
++
++	memcpy(dst, src, len);
++	memset(dst + len, 0, n - len);
++	return dst;
++}
++#define strncpy(d, s, n) cpif_strncpy(d, s, n)
++
++/* timer API renames */
++#define from_timer(var, cb, field)	timer_container_of(var, cb, field)
++#define del_timer(t)			timer_delete(t)
++#define del_timer_sync(t)		timer_delete_sync(t)
++
++/* hrtimer_init() is gone; stock code sets ->function right after */
++static inline enum hrtimer_restart cpif_hrtimer_unset(struct hrtimer *t)
++{
++	return HRTIMER_NORESTART;
++}
++#define hrtimer_init(t, clock, mode)	hrtimer_setup(t, cpif_hrtimer_unset, clock, mode)
++
++/* integer GPIO sysfs export wrappers were removed */
++#define gpio_export(gpio, dir)	gpiod_export(gpio_to_desc(gpio), dir)
++#define gpio_export_link(dev, name, gpio) \
++	gpiod_export_link(dev, name, gpio_to_desc(gpio))
++
++/* Samsung-only helper: report no name, callers fall back to the number */
++static inline int gpiod_get_consumer_name(struct gpio_desc *desc, char **name)
++{
++	return -ENOENT;
++}
++
++/* ACPM log is a Samsung firmware service GMKERNEL does not have */
++static inline void acpm_stop_log(void) { }
++
++#endif /* __CPIF_COMPAT_H__ */
+diff --git a/drivers/soc/samsung/cpif/cpif_tethering_info.c b/drivers/soc/samsung/cpif/cpif_tethering_info.c
+index fa6636615..4d126ce4e 100644
+--- a/drivers/soc/samsung/cpif/cpif_tethering_info.c
++++ b/drivers/soc/samsung/cpif/cpif_tethering_info.c
+@@ -28,7 +28,7 @@ void cpif_tethering_upstream_dev_get(char *dev_name)
+ 
+ 	spin_lock_irqsave(&g_upstream_dev.lock, flags);
+ 
+-	strlcpy(dev_name, g_upstream_dev.dev_name, IFNAMSIZ);
++	strscpy(dev_name, g_upstream_dev.dev_name, IFNAMSIZ);
+ 
+ 	spin_unlock_irqrestore(&g_upstream_dev.lock, flags);
+ }
+@@ -39,7 +39,7 @@ void cpif_tethering_upstream_dev_set(char *dev_name)
+ 
+ 	spin_lock_irqsave(&g_upstream_dev.lock, flags);
+ 
+-	strlcpy(g_upstream_dev.dev_name, dev_name, IFNAMSIZ);
++	strscpy(g_upstream_dev.dev_name, dev_name, IFNAMSIZ);
+ 
+ 	spin_unlock_irqrestore(&g_upstream_dev.lock, flags);
+ }
+diff --git a/drivers/soc/samsung/cpif/ipc_io_device.c b/drivers/soc/samsung/cpif/ipc_io_device.c
+index a8a1c3272..dd17613a1 100644
+--- a/drivers/soc/samsung/cpif/ipc_io_device.c
++++ b/drivers/soc/samsung/cpif/ipc_io_device.c
+@@ -362,12 +362,12 @@ static ssize_t ipc_write(struct file *filp, const char __user *data,
+ 	/* 64bit prevent */
+ 	unsigned int cnt = (unsigned int)count;
+ #ifdef DEBUG_MODEM_IF
+-	struct timespec ts;
++	struct timespec64 ts;
+ #endif
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the timestamp */
+-	getnstimeofday(&ts);
++	ktime_get_real_ts64(&ts);
+ #endif
+ 
+ 	if (iod->format <= IPC_RFS && iod->ch == 0)
+@@ -461,7 +461,7 @@ static ssize_t ipc_write(struct file *filp, const char __user *data,
+ 
+ #ifdef DEBUG_MODEM_IF
+ 		/* Copy the timestamp to the skb */
+-		memcpy(&skbpriv(skb)->ts, &ts, sizeof(struct timespec));
++		memcpy(&skbpriv(skb)->ts, &ts, sizeof(struct timespec64));
+ #endif
+ #ifdef DEBUG_MODEM_IF_IODEV_TX
+ 		mif_pkt(iod->ch, "IOD-TX", skb);
+diff --git a/drivers/soc/samsung/cpif/link_device.c b/drivers/soc/samsung/cpif/link_device.c
+index b8a86b39a..be55b06c2 100644
+--- a/drivers/soc/samsung/cpif/link_device.c
++++ b/drivers/soc/samsung/cpif/link_device.c
+@@ -37,7 +37,6 @@
+ #if defined(CONFIG_ECT)
+ #include <soc/samsung/ect_parser.h>
+ #endif
+-#include <soc/samsung/cal-if.h>
+ #include <trace/events/napi.h>
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+@@ -2339,7 +2338,7 @@ module_param(gro_flush_time, long, 0644);
+ static void gro_flush_timer(struct link_device *ld)
+ {
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+-	struct timespec curr, diff;
++	struct timespec64 curr, diff;
+ 
+ 	if (!gro_flush_time) {
+ 		napi_gro_flush(&mld->mld_napi, false);
+@@ -2347,13 +2346,13 @@ static void gro_flush_timer(struct link_device *ld)
+ 	}
+ 
+ 	if (unlikely(mld->flush_time.tv_sec == 0)) {
+-		getnstimeofday(&mld->flush_time);
++		ktime_get_real_ts64(&mld->flush_time);
+ 	} else {
+-		getnstimeofday(&(curr));
+-		diff = timespec_sub(curr, mld->flush_time);
++		ktime_get_real_ts64(&(curr));
++		diff = timespec64_sub(curr, mld->flush_time);
+ 		if ((diff.tv_sec > 0) || (diff.tv_nsec > gro_flush_time)) {
+ 			napi_gro_flush(&mld->mld_napi, false);
+-			getnstimeofday(&mld->flush_time);
++			ktime_get_real_ts64(&mld->flush_time);
+ 		}
+ 	}
+ }
+@@ -2529,7 +2528,7 @@ static void sync_net_dev(struct link_device *ld)
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+ 
+ 	napi_synchronize(&mld->mld_napi);
+-	mif_info("%s\n", netdev_name(&mld->dummy_net));
++	mif_info("%s\n", netdev_name(mld->dummy_net));
+ }
+ 
+ static int link_start_normal_boot(struct link_device *ld, struct io_device *iod)
+@@ -3417,7 +3416,7 @@ static ssize_t rx_napi_list_show(struct device *dev,
+ 	ssize_t count = 0;
+ 
+ 	modem = (struct modem_data *)dev->platform_data;
+-	netdev = &modem->mld->dummy_net;
++	netdev = modem->mld->dummy_net;
+ 
+ 	count += sprintf(&buf[count], "[%s`s napi_list]\n", netdev_name(netdev));
+ 	list_for_each_entry(n, &netdev->napi_list, dev_list)
+@@ -3468,7 +3467,7 @@ static ssize_t rx_poll_count_show(struct device *dev,
+ 	modem = (struct modem_data *)dev->platform_data;
+ 	mld = modem->mld;
+ 
+-	count += sprintf(&buf[count], "%s: %d\n", netdev_name(&mld->dummy_net), mld->rx_poll_count);
++	count += sprintf(&buf[count], "%s: %d\n", netdev_name(mld->dummy_net), mld->rx_poll_count);
+ 	return count;
+ }
+ 
+@@ -3829,8 +3828,12 @@ struct link_device *create_link_device(struct platform_device *pdev, enum modem_
+ 	ld->enable_rx_int = shmem_enable_rx_int;
+ 	ld->disable_rx_int = shmem_disable_rx_int;
+ 
+-	init_dummy_netdev(&mld->dummy_net);
+-	netif_napi_add(&mld->dummy_net, &mld->mld_napi, mld_rx_int_poll, 64);
++	mld->dummy_net = alloc_netdev_dummy(0);
++	if (!mld->dummy_net) {
++		mif_err("alloc_netdev_dummy() failed\n");
++		goto error;
++	}
++	netif_napi_add_weight(mld->dummy_net, &mld->mld_napi, mld_rx_int_poll, 64);
+ 	napi_enable(&mld->mld_napi);
+ 
+ 	INIT_LIST_HEAD(&ld->list);
+diff --git a/drivers/soc/samsung/cpif/link_device_memory.h b/drivers/soc/samsung/cpif/link_device_memory.h
+index 947100edc..e87e90b9e 100644
+--- a/drivers/soc/samsung/cpif/link_device_memory.h
++++ b/drivers/soc/samsung/cpif/link_device_memory.h
+@@ -123,7 +123,7 @@ enum mem_iface_type {
+ 
+ struct __packed mem_snapshot {
+ 	/* Timestamp */
+-	struct timespec ts;
++	struct timespec64 ts;
+ 
+ 	/* Direction (TX or RX) */
+ 	enum direction dir;
+@@ -344,14 +344,14 @@ struct mem_link_device {
+ 	spinlock_t state_lock;
+ 	enum link_state state;
+ 
+-	struct net_device dummy_net;
++	struct net_device *dummy_net;
+ 	struct napi_struct mld_napi;
+ 	unsigned int rx_int_enable;
+ 	unsigned int rx_int_count;
+ 	unsigned int rx_poll_count;
+ 	unsigned long long rx_int_disabled_time;
+ #ifdef CONFIG_MODEM_IF_NET_GRO
+-	struct timespec flush_time;
++	struct timespec64 flush_time;
+ #endif
+ 
+ 	/* Doorbell interrupt value to separate interrupt */
+diff --git a/drivers/soc/samsung/cpif/link_device_memory_legacy.c b/drivers/soc/samsung/cpif/link_device_memory_legacy.c
+index a67c1aab4..17fbf6497 100644
+--- a/drivers/soc/samsung/cpif/link_device_memory_legacy.c
++++ b/drivers/soc/samsung/cpif/link_device_memory_legacy.c
+@@ -296,7 +296,7 @@ struct sk_buff *recv_from_legacy_link(struct mem_link_device *mld,
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the time-stamp */
+-	getnstimeofday(&skbpriv(skb)->ts);
++	ktime_get_real_ts64(&skbpriv(skb)->ts);
+ #endif
+ 
+ 	return skb;
+diff --git a/drivers/soc/samsung/cpif/link_rx_pktproc.c b/drivers/soc/samsung/cpif/link_rx_pktproc.c
+index 02046b039..37d6edfac 100644
+--- a/drivers/soc/samsung/cpif/link_rx_pktproc.c
++++ b/drivers/soc/samsung/cpif/link_rx_pktproc.c
+@@ -1015,8 +1015,12 @@ int pktproc_create(struct platform_device *pdev, struct mem_link_device *mld, u3
+ 		if (ppa->use_exclusive_irq) {
+ 			q->irq_handler = pktproc_irq_handler;
+ 
+-			init_dummy_netdev(&q->netdev);
+-			netif_napi_add(&q->netdev, &q->napi, pktproc_poll, 64);
++			q->netdev = alloc_netdev_dummy(0);
++			if (!q->netdev) {
++				ret = -ENOMEM;
++				goto create_error;
++			}
++			netif_napi_add_weight(q->netdev, &q->napi, pktproc_poll, 64);
+ 			napi_enable(&q->napi);
+ 		} else {
+ 			q->netdev = mld->dummy_net;
+diff --git a/drivers/soc/samsung/cpif/link_rx_pktproc.h b/drivers/soc/samsung/cpif/link_rx_pktproc.h
+index 8ae08cfdf..6fd74f8e4 100644
+--- a/drivers/soc/samsung/cpif/link_rx_pktproc.h
++++ b/drivers/soc/samsung/cpif/link_rx_pktproc.h
+@@ -155,7 +155,7 @@ struct pktproc_queue {
+ 	int irq;
+ 
+ 	/* NAPI */
+-	struct net_device netdev;
++	struct net_device *netdev;
+ 	struct napi_struct napi;
+ 
+ 	/* Statistics */
+diff --git a/drivers/soc/samsung/cpif/mbim_io_device.c b/drivers/soc/samsung/cpif/mbim_io_device.c
+index 79ba07808..806a24eca 100644
+--- a/drivers/soc/samsung/cpif/mbim_io_device.c
++++ b/drivers/soc/samsung/cpif/mbim_io_device.c
+@@ -33,12 +33,12 @@ int mbim_xmit(struct sk_buff *skb)
+ 	int i = current_index;
+ 	bool find_flag = false;
+ #ifdef DEBUG_MODEM_IF
+-	struct timespec ts;
++	struct timespec64 ts;
+ #endif
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the timestamp */
+-	getnstimeofday(&ts);
++	ktime_get_real_ts64(&ts);
+ #endif
+ 
+ #ifdef CONFIG_NET_SUPPORT_DROPDUMP
+@@ -98,7 +98,7 @@ int mbim_xmit(struct sk_buff *skb)
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Copy the timestamp to the skb */
+-	memcpy(&skbpriv(skb_new)->ts, &ts, sizeof(struct timespec));
++	memcpy(&skbpriv(skb_new)->ts, &ts, sizeof(struct timespec64));
+ #endif
+ #if defined(DEBUG_MODEM_IF_IODEV_TX) && defined(DEBUG_MODEM_IF_PS_DATA)
+ 	mif_pkt(iod->ch, "IOD-TX", skb_new);
+diff --git a/drivers/soc/samsung/cpif/modem_ctrl_s5000ap.c b/drivers/soc/samsung/cpif/modem_ctrl_s5000ap.c
+index 3e5b49226..055e69c91 100644
+--- a/drivers/soc/samsung/cpif/modem_ctrl_s5000ap.c
++++ b/drivers/soc/samsung/cpif/modem_ctrl_s5000ap.c
+@@ -19,7 +19,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/delay.h>
+ #include <linux/of.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio.h>
+ #include <linux/mcu_ipc.h>
+ #include <linux/shm_ipc.h>
+ #include <linux/smc.h>
+diff --git a/drivers/soc/samsung/cpif/modem_ctrl_s5100.c b/drivers/soc/samsung/cpif/modem_ctrl_s5100.c
+index ce9c77ccf..9e98fe40d 100644
+--- a/drivers/soc/samsung/cpif/modem_ctrl_s5100.c
++++ b/drivers/soc/samsung/cpif/modem_ctrl_s5100.c
+@@ -22,13 +22,12 @@
+ #include <linux/fs.h>
+ #include <linux/file.h>
+ #include <linux/of.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio.h>
+ #include <linux/smc.h>
+ #include <linux/modem_notifier.h>
+ #include <linux/clk.h>
+ #include <linux/pci.h>
+ #include <linux/regulator/consumer.h>
+-#include <soc/samsung/acpm_mfd.h>
+ #include <linux/reboot.h>
+ #include <linux/suspend.h>
+ 
+diff --git a/drivers/soc/samsung/cpif/modem_io_device.c b/drivers/soc/samsung/cpif/modem_io_device.c
+index 85849c7b8..e003cbd18 100644
+--- a/drivers/soc/samsung/cpif/modem_io_device.c
++++ b/drivers/soc/samsung/cpif/modem_io_device.c
+@@ -520,10 +520,12 @@ static int rx_multi_pdp(struct sk_buff *skb)
+ 		if (!check_gro_support(skb))
+ 			goto cp_gro_exception;
+ 
+-		ret = napi_gro_receive(napi_get_current(), skb);
+-		if (ret == GRO_DROP)
+-			mif_err_limited("%s: %s<-%s: ERR! napi_gro_receive\n",
+-					ld->name, iod->name, iod->mc->name);
++		/*
++		 * GMKERNEL: mainline has no napi_get_current(), so we cannot tell
++		 * which napi context we run in. Deliver without GRO (correct, a bit
++		 * slower) until the caller passes its napi down.
++		 */
++		goto cp_gro_exception;
+ 
+ 		if (ld->gro_flush)
+ 			ld->gro_flush(ld);
+diff --git a/drivers/soc/samsung/cpif/modem_main.c b/drivers/soc/samsung/cpif/modem_main.c
+index 050b2beef..8686a8fa4 100644
+--- a/drivers/soc/samsung/cpif/modem_main.c
++++ b/drivers/soc/samsung/cpif/modem_main.c
+@@ -35,13 +35,13 @@
+ #include <linux/gpio.h>
+ #include <linux/proc_fs.h>
+ #ifdef CONFIG_OF
+-#include <linux/of_gpio.h>
++#include <linux/gpio.h>
+ #endif
+ #include <linux/delay.h>
+ #include <linux/wakelock.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/of_reserved_mem.h>
+-#include <linux/dma-contiguous.h>
++#include <linux/dma-map-ops.h>
+ #include <uapi/linux/in.h>
+ #include <linux/inet.h>
+ #include <net/ipv6.h>
+@@ -578,7 +578,7 @@ static int simslot_count(struct seq_file *m, void *v)
+ 
+ static int simslot_count_open(struct inode *inode, struct file *file)
+ {
+-	return single_open(file, simslot_count, PDE_DATA(inode));
++	return single_open(file, simslot_count, pde_data(inode));
+ }
+ 
+ static const struct file_operations simslot_count_fops = {
+@@ -868,7 +868,7 @@ static ssize_t upstream_dev_store(struct kobject *kobj,
+ 	cpif_tethering_upstream_dev_get(upstream_dev_name_orig);
+ 	mif_info("-- original tethering upstream dev: %s\n", upstream_dev_name_orig);
+ 
+-	strlcpy(input, buf, IFNAMSIZ);
++	strscpy(input, buf, IFNAMSIZ);
+ 	cpif_tethering_upstream_dev_set(input);
+ 
+ 	cpif_tethering_upstream_dev_get(upstream_dev_name_new);
+diff --git a/drivers/soc/samsung/cpif/modem_notifier.c b/drivers/soc/samsung/cpif/modem_notifier.c
+index 8de16e86d..90afee0ee 100644
+--- a/drivers/soc/samsung/cpif/modem_notifier.c
++++ b/drivers/soc/samsung/cpif/modem_notifier.c
+@@ -12,7 +12,7 @@
+  *
+  */
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include <linux/string.h>
+ #include <linux/init.h>
+ #include <linux/module.h>
+diff --git a/drivers/soc/samsung/cpif/modem_prj.h b/drivers/soc/samsung/cpif/modem_prj.h
+index 260c6640a..7df4e9802 100644
+--- a/drivers/soc/samsung/cpif/modem_prj.h
++++ b/drivers/soc/samsung/cpif/modem_prj.h
+@@ -312,7 +312,7 @@ struct skbuff_private {
+ 	struct link_device *ld;
+ 
+ 	/* for time-stamping */
+-	struct timespec ts;
++	struct timespec64 ts;
+ 
+ 	u32 sipc_ch:8,	/* SIPC Channel Number			*/
+ 	    frm_ctrl:8,	/* Multi-framing control		*/
+diff --git a/drivers/soc/samsung/cpif/modem_utils.c b/drivers/soc/samsung/cpif/modem_utils.c
+index 0e48e0a41..54706926a 100644
+--- a/drivers/soc/samsung/cpif/modem_utils.c
++++ b/drivers/soc/samsung/cpif/modem_utils.c
+@@ -12,7 +12,7 @@
+  *
+  */
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include <linux/string.h>
+ #include <linux/init.h>
+ #include <linux/module.h>
+@@ -40,12 +40,11 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/delay.h>
+ #include <linux/wakelock.h>
+-#include <linux/debug-snapshot.h>
++
+ #include <linux/bitops.h>
+ #include <linux/smc.h>
+ #include <soc/samsung/exynos-modem-ctrl.h>
+ 
+-#include <soc/samsung/acpm_ipc_ctrl.h>
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+ #include "cpif_version.h"
+@@ -91,11 +90,11 @@ static struct raw_notifier_head cp_crash_notifier;
+ 
+ struct mif_buff_mng *g_mif_buff_mng = NULL;
+ 
+-static inline void ts2utc(struct timespec *ts, struct utc_time *utc)
++static inline void ts2utc(struct timespec64 *ts, struct utc_time *utc)
+ {
+ 	struct tm tm;
+ 
+-	time_to_tm((ts->tv_sec - (sys_tz.tz_minuteswest * 60)), 0, &tm);
++	time64_to_tm((ts->tv_sec - (sys_tz.tz_minuteswest * 60)), 0, &tm);
+ 	utc->year = 1900 + (u32)tm.tm_year;
+ 	utc->mon = 1 + tm.tm_mon;
+ 	utc->day = tm.tm_mday;
+@@ -107,8 +106,8 @@ static inline void ts2utc(struct timespec *ts, struct utc_time *utc)
+ 
+ void get_utc_time(struct utc_time *utc)
+ {
+-	struct timespec ts;
+-	getnstimeofday(&ts);
++	struct timespec64 ts;
++	ktime_get_real_ts64(&ts);
+ 	ts2utc(&ts, utc);
+ }
+ 
+@@ -224,7 +223,7 @@ void _mif_com_log(enum mif_log_id id,
+ }
+ 
+ void _mif_time_log(enum mif_log_id id, struct modem_shared *msd,
+-	struct timespec epoch, const char *data, size_t len)
++	struct timespec64 epoch, const char *data, size_t len)
+ {
+ 	struct mif_time_block *block;
+ 	unsigned long int flags;
+@@ -240,7 +239,7 @@ void _mif_time_log(enum mif_log_id id, struct modem_shared *msd,
+ 
+ 	block->id = id;
+ 	block->time = get_kernel_time();
+-	memcpy(&block->epoch, &epoch, sizeof(struct timespec));
++	memcpy(&block->epoch, &epoch, sizeof(struct timespec64));
+ 
+ 	if (data)
+ 		memcpy(block->buff, data,
+@@ -568,7 +567,7 @@ __be32 ipv4str_to_be32(const char *ipv4str, size_t count)
+ 	char *next = ipstr;
+ 	int i;
+ 
+-	strlcpy(ipstr, ipv4str, ARRAY_SIZE(ipstr));
++	strscpy(ipstr, ipv4str, ARRAY_SIZE(ipstr));
+ 
+ 	for (i = 0; i < 4; i++) {
+ 		char *p;
+@@ -1187,14 +1186,8 @@ int mif_gpio_toggle_value(unsigned int gpio, int delay_ms)
+ struct file *mif_open_file(const char *path)
+ {
+ 	struct file *fp;
+-	mm_segment_t old_fs;
+-
+-	old_fs = get_fs();
+-	set_fs(get_ds());
+-
+ 	fp = filp_open(path, O_RDWR|O_CREAT|O_APPEND, 0666);
+ 
+-	set_fs(old_fs);
+ 
+ 	if (IS_ERR(fp))
+ 		return NULL;
+@@ -1205,28 +1198,16 @@ struct file *mif_open_file(const char *path)
+ void mif_save_file(struct file *fp, const char *buff, size_t size)
+ {
+ 	int ret;
+-	mm_segment_t old_fs;
+-
+-	old_fs = get_fs();
+-	set_fs(get_ds());
+-
+-	ret = fp->f_op->write(fp, buff, size, &fp->f_pos);
++	ret = kernel_write(fp, buff, size, &fp->f_pos);
+ 	if (ret < 0)
+ 		mif_err("ERR! write fail\n");
+ 
+-	set_fs(old_fs);
+ }
+ 
+ void mif_close_file(struct file *fp)
+ {
+-	mm_segment_t old_fs;
+-
+-	old_fs = get_fs();
+-	set_fs(get_ds());
+-
+ 	filp_close(fp, NULL);
+ 
+-	set_fs(old_fs);
+ }
+ 
+ int board_gpio_export(struct device *dev,
+diff --git a/drivers/soc/samsung/cpif/modem_utils.h b/drivers/soc/samsung/cpif/modem_utils.h
+index bd5658be9..f77904f8a 100644
+--- a/drivers/soc/samsung/cpif/modem_utils.h
++++ b/drivers/soc/samsung/cpif/modem_utils.h
+@@ -45,7 +45,7 @@
+ 	 - sizeof(unsigned long long))
+ #define MAX_TIM_LOG_SIZE \
+ 	(MAX_LOG_SIZE - sizeof(enum mif_log_id) \
+-	 - sizeof(unsigned long long) - sizeof(struct timespec))
++	 - sizeof(unsigned long long) - sizeof(struct timespec64))
+ 
+ enum mif_log_id {
+ 	MIF_IPC_RL2AP = 1,
+@@ -97,7 +97,7 @@ struct mif_common_block {
+ struct mif_time_block {
+ 	enum mif_log_id id;
+ 	unsigned long long time;
+-	struct timespec epoch;
++	struct timespec64 epoch;
+ 	char buff[MAX_TIM_LOG_SIZE];
+ };
+ 
+@@ -296,7 +296,7 @@ void _mif_irq_log(enum mif_log_id id,
+ void _mif_com_log(enum mif_log_id id,
+ 	struct modem_shared *msd, const char *data, ...);
+ void _mif_time_log(enum mif_log_id id,
+-	struct modem_shared *msd, struct timespec epoch, const char *data, size_t);
++	struct modem_shared *msd, struct timespec64 epoch, const char *data, size_t);
+ 
+ static inline struct link_device *find_linkdev(struct modem_shared *msd,
+ 		enum modem_link link_type)
+diff --git a/drivers/soc/samsung/cpif/net_io_device.c b/drivers/soc/samsung/cpif/net_io_device.c
+index 210b053aa..1949fc5e4 100644
+--- a/drivers/soc/samsung/cpif/net_io_device.c
++++ b/drivers/soc/samsung/cpif/net_io_device.c
+@@ -117,12 +117,12 @@ static netdev_tx_t vnet_xmit(struct sk_buff *skb, struct net_device *ndev)
+ 	unsigned int tailroom;
+ 	unsigned int tx_bytes;
+ #ifdef DEBUG_MODEM_IF
+-	struct timespec ts;
++	struct timespec64 ts;
+ #endif
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the timestamp */
+-	getnstimeofday(&ts);
++	ktime_get_real_ts64(&ts);
+ #endif
+ 
+ #if defined(CONFIG_SEC_MODEM_S5000AP) && defined(CONFIG_SEC_MODEM_S5100)
+@@ -181,7 +181,7 @@ static netdev_tx_t vnet_xmit(struct sk_buff *skb, struct net_device *ndev)
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Copy the timestamp to the skb */
+-	memcpy(&skbpriv(skb_new)->ts, &ts, sizeof(struct timespec));
++	memcpy(&skbpriv(skb_new)->ts, &ts, sizeof(struct timespec64));
+ #endif
+ #if defined(DEBUG_MODEM_IF_IODEV_TX) && defined(DEBUG_MODEM_IF_PS_DATA)
+ 	mif_pkt(iod->ch, "IOD-TX", skb_new);
+@@ -275,16 +275,11 @@ static netdev_tx_t vnet_xmit(struct sk_buff *skb, struct net_device *ndev)
+ }
+ 
+ #if defined(CONFIG_MODEM_IF_LEGACY_QOS) || defined(CONFIG_MODEM_IF_QOS)
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0))
+ static u16 vnet_select_queue(struct net_device *dev, struct sk_buff *skb,
+-		struct net_device *sb_dev, select_queue_fallback_t fallback)
+-#else
+-static u16 vnet_select_queue(struct net_device *dev, struct sk_buff *skb,
+-		void *accel_priv, select_queue_fallback_t fallback)
+-#endif
++		struct net_device *sb_dev)
+ {
+ #if defined(CONFIG_MODEM_IF_QOS)
+-	return (skb && skb->priomark == RAW_HPRIO) ? 1 : 0;
++	return (skb && skb->mark == RAW_HPRIO /* GMKERNEL: no Samsung skb->priomark */) ? 1 : 0;
+ #elif defined(CONFIG_MODEM_IF_LEGACY_QOS)
+ 	return ((skb && skb->truesize == 2) || (skb && skb->sk && cpif_qos_get_node(skb->sk->sk_uid.val))) ? 1 : 0;
+ #endif
+diff --git a/drivers/soc/samsung/cpif/s51xx_pcie.c b/drivers/soc/samsung/cpif/s51xx_pcie.c
+index fecfe2edc..0e087afd2 100644
+--- a/drivers/soc/samsung/cpif/s51xx_pcie.c
++++ b/drivers/soc/samsung/cpif/s51xx_pcie.c
+@@ -67,12 +67,11 @@ static int s51xx_pcie_proc_open(struct inode *inode, struct  file *file)
+ 	return single_open(file, s51xx_pcie_read_procmem, NULL);
+ }
+ 
+-static const struct file_operations s51xx_pcie_proc_fops = {
+-	.owner = THIS_MODULE,
+-	.open = s51xx_pcie_proc_open,
+-	.read = seq_read,
+-	.llseek = seq_lseek,
+-	.release = single_release,
++static const struct proc_ops s51xx_pcie_proc_fops = {
++	.proc_open = s51xx_pcie_proc_open,
++	.proc_read = seq_read,
++	.proc_lseek = seq_lseek,
++	.proc_release = single_release,
+ };
+ 
+ void s51xx_pcie_chk_ep_conf(struct pci_dev *pdev)
+diff --git a/drivers/soc/samsung/cpif/s51xx_pcie.h b/drivers/soc/samsung/cpif/s51xx_pcie.h
+index 36c6fc47d..aab2ee56c 100644
+--- a/drivers/soc/samsung/cpif/s51xx_pcie.h
++++ b/drivers/soc/samsung/cpif/s51xx_pcie.h
+@@ -55,9 +55,6 @@ extern void exynos_pcie_set_ready_cto_recovery(int ch_num);
+ /* not used: extern int exynos_pcie_gpio_onoff(int ch_num, int val); */
+ /* not used(comment out): extern void exynos_pcie_msi_init_ext(int ch_num); */
+ extern int exynos_pcie_rc_set_affinity(int ch_num, int affinity);
+-extern int pci_alloc_irq_vectors_affinity(struct pci_dev *dev, unsigned int min_vecs,
+-					unsigned int max_vecs, unsigned int flags,
+-					const struct irq_affinity *affd);
+ 
+ #define AUTOSUSPEND_TIMEOUT	200
+ 
+diff --git a/drivers/soc/samsung/cpif/shm_ipc.c b/drivers/soc/samsung/cpif/shm_ipc.c
+index 7d8b236d4..1bfeafe49 100644
+--- a/drivers/soc/samsung/cpif/shm_ipc.c
++++ b/drivers/soc/samsung/cpif/shm_ipc.c
+@@ -22,7 +22,7 @@
+ #include <linux/shm_ipc.h>
+ #include <linux/of_reserved_mem.h>
+ #include <linux/of_fdt.h>
+-#include <linux/debug-snapshot.h>
++
+ 
+ #include "modem_utils.h"
+ 
+@@ -41,7 +41,7 @@ struct cp_reserved_mem {
+ static int _rmem_count;
+ static struct cp_reserved_mem _cp_rmem[MAX_CP_RMEM];
+ 
+-static int __init cp_rmem_setup(struct reserved_mem *rmem)
++static int __init cp_rmem_setup(unsigned long fdt_node, struct reserved_mem *rmem)
+ {
+ 	const __be32 *prop;
+ 	int len;
+@@ -51,7 +51,7 @@ static int __init cp_rmem_setup(struct reserved_mem *rmem)
+ 		return -ENOMEM;
+ 	}
+ 
+-	prop = of_get_flat_dt_prop(rmem->fdt_node, "rmem_index", &len);
++	prop = of_get_flat_dt_prop(fdt_node, "rmem_index", &len);
+ 	if (!prop) {
+ 		mif_err("rmem_name is not defined for %s\n", rmem->name);
+ 		return -ENOENT;
+@@ -70,7 +70,10 @@ static int __init cp_rmem_setup(struct reserved_mem *rmem)
+ 
+ 	return 0;
+ }
+-RESERVEDMEM_OF_DECLARE(modem_if, "exynos,modem_if", cp_rmem_setup);
++static const struct reserved_mem_ops cp_rmem_ops = {
++	.node_init = cp_rmem_setup,
++};
++RESERVEDMEM_OF_DECLARE(modem_if, "exynos,modem_if", &cp_rmem_ops);
+ 
+ /*
+  * Shared memory
+@@ -436,9 +439,8 @@ static int cp_shmem_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int cp_shmem_remove(struct platform_device *pdev)
++static void cp_shmem_remove(struct platform_device *pdev)
+ {
+-	return 0;
+ }
+ 
+ static const struct of_device_id cp_shmem_dt_match[] = {
+diff --git a/include/linux/exynos-pci-ctrl.h b/include/linux/exynos-pci-ctrl.h
+new file mode 100644
+index 000000000..5dea619c3
+--- /dev/null
++++ b/include/linux/exynos-pci-ctrl.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Samsung's Exynos PCIe control API (stock 4.19 include/linux/exynos-pci-ctrl.h and the
++ * functions its vendor drivers declare), implemented by the Exynos 990 host glue. Channel 1
++ * is the GEN4 root complex (S5123 modem).
++ */
++#ifndef __EXYNOS_PCIE_CTRL_H
++#define __EXYNOS_PCIE_CTRL_H
++
++#include <linux/types.h>
++
++#define PCIE_L1SS_CTRL_ARGOS		(0x1 << 0)
++#define PCIE_L1SS_CTRL_BOOT		(0x1 << 1)
++#define PCIE_L1SS_CTRL_CAMERA		(0x1 << 2)
++#define PCIE_L1SS_CTRL_MODEM_IF		(0x1 << 3)
++#define PCIE_L1SS_CTRL_WIFI		(0x1 << 4)
++#define PCIE_L1SS_CTRL_MST		(0x1 << 5)
++#define PCIE_L1SS_CTRL_TEST		(0x1 << 31)
++
++int exynos_pcie_host_v1_poweron(int ch_num);
++int exynos_pcie_host_v1_poweroff(int ch_num);
++int exynos_pcie_rc_chk_link_status(int ch_num);
++int exynos_pcie_rc_l1ss_ctrl(int enable, int id);
++int exynos_pcie_host_v1_l1ss_ctrl(int enable, int id);
++bool exynos_pcie_rc_get_cpl_timeout_state(int ch_num);
++void exynos_pcie_rc_set_cpl_timeout_state(int ch_num, bool recovery);
++void exynos_pcie_set_ready_cto_recovery(int ch_num);
++void exynos_pcie_set_perst_gpio(int ch_num, bool on);
++int exynos_pcie_rc_set_outbound_atu(int ch_num, u32 target_addr, u32 offset, u32 size);
++int exynos_pcie_rc_set_affinity(int ch_num, int affinity);
++int exynos_pcie_rc_lanechange(int ch_num, int lane);
++void exynos_pcie_rc_register_dump(int ch_num);
++
++#endif
+diff --git a/include/linux/exynos-pci-noti.h b/include/linux/exynos-pci-noti.h
+new file mode 100644
+index 000000000..306b12330
+--- /dev/null
++++ b/include/linux/exynos-pci-noti.h
+@@ -0,0 +1,47 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Samsung's Exynos PCIe event API (stock 4.19 include/linux/exynos-pci-noti.h), for the
++ * vendor drivers that use it (cpif, bcmdhd). Implemented by the Exynos 990 host glue.
++ */
++#ifndef __PCI_NOTI_H
++#define __PCI_NOTI_H
++
++#include <linux/completion.h>
++#include <linux/types.h>
++
++enum exynos_pcie_event {
++	EXYNOS_PCIE_EVENT_INVALID = 0,
++	EXYNOS_PCIE_EVENT_LINKDOWN = 0x1,
++	EXYNOS_PCIE_EVENT_LINKUP = 0x2,
++	EXYNOS_PCIE_EVENT_WAKEUP = 0x4,
++	EXYNOS_PCIE_EVENT_WAKE_RECOVERY = 0x8,
++	EXYNOS_PCIE_EVENT_NO_ACCESS = 0x10,
++	EXYNOS_PCIE_EVENT_CPL_TIMEOUT = 0x20,
++};
++
++enum exynos_pcie_trigger {
++	EXYNOS_PCIE_TRIGGER_CALLBACK,
++	EXYNOS_PCIE_TRIGGER_COMPLETION,
++};
++
++struct exynos_pcie_notify {
++	enum exynos_pcie_event event;
++	void *user;
++	void *data;
++	u32 options;
++};
++
++struct exynos_pcie_register_event {
++	u32 events;
++	void *user;
++	enum exynos_pcie_trigger mode;
++	void (*callback)(struct exynos_pcie_notify *notify);
++	struct exynos_pcie_notify notify;
++	struct completion *completion;
++	u32 options;
++};
++
++int exynos_pcie_host_v1_register_event(struct exynos_pcie_register_event *reg);
++int exynos_pcie_host_v1_deregister_event(struct exynos_pcie_register_event *reg);
++
++#endif
+-- 
+2.43.0
+

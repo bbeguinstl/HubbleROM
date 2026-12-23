@@ -54,7 +54,7 @@ to GMKERNEL (owner's decision, 2026-12-20).
    (the files are applied in name order, so keep the numbers `format-patch` gives).
 3. Build with `HUBBLE_KERNEL=gmkernel-src` (needs the kernel build tools: `./hubble.sh doctor`
    lists them). The build clones GMKERNEL to `out/hubble/gmkernel-src`, applies your
-   patches with `git am`, runs `./build.sh -m <device>` and ships `boot.img` and `dtbo`.
+   patches with `git am`, runs `./build.sh -m <device> -k` (root: sKernelSU) and ships `boot.img` and `dtbo`.
    A patch that no longer applies stops the build: rebase it on the new GMKERNEL, or delete
    it if GMKERNEL already has the change.
 4. Commit the patches with a line in `docs/devices/<device>.md` (what it fixes, built or
