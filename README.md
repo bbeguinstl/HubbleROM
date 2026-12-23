@@ -16,7 +16,16 @@ because releases cannot be created from the build session.
 
 ### Builds
 
-- `GMKERNEL-y2slte-dc21c6c-modem-test.zip`: **built, not booted.** Test of the S5123 modem
+- `GMKERNEL-y2slte-839cefb-modem-gate.zip`: **built, not booted.** Second modem test. Source:
+  https://github.com/bbeguinstl/GMKERNEL-y2slte/tree/839cefbf8f (branch `exynos990-mainline-7`).
+  Built 2026-12-23 with `./build.sh -m y2slte -k -j 4` (sKernelSU). The modem driver stays off
+  until root writes 1 to `/sys/module/modem_main/parameters/start`, so a crash in it reboots the
+  phone instead of bootlooping it. Test with `tools/modem-test.sh` from the ROM branch. The
+  vendor ABOX audio is off: **no sound**. No Wi-Fi yet.
+- `GMKERNEL-y2slte-ded8b07-spi-defer.zip`: **does not boot** (bootloop on the owner's SM-G985F).
+  Kept for reference, do not flash.
+- `GMKERNEL-y2slte-dc21c6c-modem-test.zip`: **booted** (One UI, owner's SM-G985F, 2026-12-20), but
+  the modem driver fails to start: no SIM, IMEI or data. Test of the S5123 modem
   (SIM, IMEI, calls, mobile data) for One UI: Samsung's stock `cpif` ported to 7.2 over the
   GEN4 PCIe host. Source: https://github.com/bbeguinstl/GMKERNEL-y2slte/tree/dc21c6c52
   (in branch `exynos990-mainline-7` of our fork, on top of GMKERNEL `42aa76014`). Built 2026-12-20 with

@@ -10,3 +10,6 @@ d448a2e785a19cfd32146c23ce3dee882ed2ea535d6592669364284bcae0630a  GMKERNEL-y2slt
 7b795c599abc191a3ed831c5c69db572e395d39e1d3340a7cdfee23f933eaa62  GMKERNEL-y2slte-ded8b07-spi-defer.zip
 fe3e863103047c6b10dd07f4d17e03c25f1672d510a2d5282247024e14621db6  boot.img (inside GMKERNEL-y2slte-ded8b07-spi-defer.zip)
 7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside GMKERNEL-y2slte-ded8b07-spi-defer.zip)
+74557c0263160226fd746fee43a58c321d63c4bd93e6a77a0793c432e0d4b87c  GMKERNEL-y2slte-839cefb-modem-gate.zip
+13595421766603bbad0ec3634c0fa39ce403b228bba359d6517eed3267a34879  boot.img (inside the modem-gate zip)
+7e035fb4a4500994ea61a2ff8720e11255f9ac9b9fd4304776eab411243e14de  dtbo.img (inside the modem-gate zip)
