@@ -28,7 +28,7 @@ SM-S948B, Snapdragon/QSSI) to the Galaxy S20 family on Exynos 990, first the S20
 - Commit and push after every step (the owner's connection and sessions are unreliable).
 - Update this file (`docs/HANDOFF.md`) in the same commit when the task state changes.
 
-## Current task (2026-12-20): telephony and Wi-Fi in the KERNEL (GMKERNEL 7.2 on the y2slte)
+## Current task (updated 2026-12-23): telephony and Wi-Fi in the KERNEL (GMKERNEL 7.2 on the y2slte)
 
 **This is kernel work, not ROM work** (the owner corrected this): on One UI with GMKERNEL
 7.2 only display, touch, battery, suspend and DVFS work. Goal: SIM/RIL, mobile data, IMEI,
@@ -154,25 +154,33 @@ Plan (in order; tick and commit as you go):
      run. So **cpif probes before its boot SPI device and gives up instead of deferring**:
      no `/dev/umts_boot0`, so `cbd` (cpboot-daemon) dies in a loop (SIGKILL by init) and RILD
      never connects ("Connect_RILD_Internal: Connection refused").
-     **Next fix (small, in our fork's `exynos990-mainline-7`):**
-     1. `drivers/soc/samsung/cpif/link_device.c` around line 3708 (`cpboot_spi_bus_num`):
-        when `cpboot_spi_get_device()` returns NULL, return `ERR_PTR(-EPROBE_DEFER)` from
-        `create_link_device()` and make `cpif_probe()` (modem_main.c) pass `-EPROBE_DEFER`
-        up instead of turning it into -ENOMEM; free/undo what it set up before (GPIO IRQs
-        registered by `s5100_init_modemctl_device`) or the retry will fail on busy IRQs.
-     2. `boot_device_spi.c`: add `static const struct spi_device_id cpboot_spi_id[] =
-        {{ "exynos-cp-spi" }, {}};` + `.id_table` (kernel warns "has no spi_device_id").
-     3. Rebuild `./build.sh -m y2slte -k -j 4`, upload to `kernel-builds`, owner tests.
-        Expect next: `/dev/umts_boot0`, cbd loading the CP image over SPI, then the GEN4 link
-        (`exynos_pcie_host_v1_poweron` shim). That is the next likely failure point.
-     Logs the owner sent stay private (they hold the IMEI); never commit them.
-   - **Failed attempt (another AI, 2026-12-20, fork 4c8a7718e5, reverted in a0bffd2b9f):**
-     the "defer probe" fix grew to 10 files / +232 lines, rewrote much of
-     `modem_ctrl_s5100.c` and touched the ABOX audio (`abox.h`, `abox_vss.c`); the kernel no
-     longer booted. Keep the fix minimal: only `link_device.c`, `modem_main.c`,
-     `boot_device_spi.c` (and `modem_ctrl_s5100.c` only to free the GPIO IRQs on defer),
-     never the audio, never DT/config in the same build.
-4. [ ] Owner tests the build (logs: `tools/collect-modem-logs.sh gmkernel`): look for
+   - **Failed attempts (reverted, the fork was recreated from upstream):** two other AIs
+     unblocked only the SPI step and both kernels bootlooped (`4c8a7718e5`; `ded8b07` =
+     `kernel-builds` `...-spi-defer.zip`, **does not boot**). Unblocking that step was right,
+     but it exposed the next bugs. Causes found by reading the code (2026-12-23, not yet
+     proven on the phone):
+     1. The modem regions (f0000000, d0000000, f6200000) are `no-map`, and stock cpif reaches
+        them with `phys_to_virt()`: a fault on the first write in `create_link_device()`.
+     2. `s51xx_pcie_probe()` took the doorbell from the root port's resource 8. With
+        `CONFIG_PCI_IOV` that is not the memory window: a write to a bogus address (SError).
+     3. A failed link-up registered the PCI driver twice on the next try; failed probes left
+        reboot/PM notifiers and an enabled NAPI on freed memory.
+     4. cbd can ask for a kernel panic (`IOCTL_TRIGGER_KERNEL_PANIC`).
+   - **Fix (fork commit 839cefbf8f, built, not booted):** early `-EPROBE_DEFER`, every region
+     mapped write-combined, pktproc always copies into a normal skb, doorbell through BAR0 as
+     `s5123-cp` does, single driver registration, panic ioctl ignored, `CP_WRESET_WA` and
+     `PCIE_GPIO_WA` on as in stock.
+   - **Safety gate:** `cpif_probe()` does nothing until root writes 1 to
+     `/sys/module/modem_main/parameters/start`, so a modem crash cannot bootloop the phone: it
+     reboots with the modem off and leaves the log in pstore. Keep the gate until the modem has
+     come up several times in a row, then default it to 1. Never remove it to "fix" something.
+   - Test: `kernel-builds` `gmkernel/y2slte/GMKERNEL-y2slte-839cefb-modem-gate.zip`, then
+     `tools/modem-test.sh` on the PC. It switches the modem on, records dmesg live and
+     collects pstore. Next likely failure points: the boot image over SPI, CP2AP_WAKEUP never
+     going high (`check_cp_status fail`), then the GEN4 link (`exynos_pcie_host_v1_poweron`).
+   - The vendor ABOX audio is still off in this build. Miguel's fix for the bootloop
+     (f5558e7299) is in the base now: re-enable it in a separate build.
+4. [ ] Owner tests the build (`tools/modem-test.sh`): look for
    `cpif`/`s5100`/`s51xx`/`pcie` in dmesg, `/dev/umts_boot0`, `cbd` in logcat.
 5. [ ] Then Wi-Fi (item 2) and the hotspot.
 
